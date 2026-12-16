@@ -42,8 +42,8 @@ export const USES = [
 ];
 
 export const ROLES = [
-  { id: 'student', title: 'Student', line: 'In a society, the students\u2019 union or a group of friends.' },
-  { id: 'staff', title: 'Staff', line: 'Student services, a chaplaincy, sustainability or catering.' },
+  { id: 'student', title: 'Student', line: 'A student who wants to start a pantry on campus.' },
+  { id: 'staff', title: 'Staff', line: 'University staff interested in setting up a campus pantry.' },
 ];
 
 // The pop-up kit has one material: an aluminium frame with birch ply panels

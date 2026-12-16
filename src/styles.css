@@ -495,3 +495,5 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .funds .fund:last-of-type{border-bottom:0}
 .funds .fund strong{font-weight:600}
 .funds > .small{margin:10px 0 0}
+/* no widows in question hints or option lines */
+.qh,.choice-l,.choice-s{text-wrap:balance}
