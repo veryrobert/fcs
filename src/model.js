@@ -148,16 +148,18 @@ export function partsFor(type, kit) {
   const frame = {
     hoop: ['Bent tube side frame, Ø25 aluminium', 2],
     grid: ['Upright, 40 × 40 extrusion', 4],
+    alply: ['Upright, 40 × 40 extrusion', 4],
     osb: ['Side panel, 18 mm OSB', 2],
     ply: ['Side panel, 18 mm birch ply', 2],
   }[kit];
-  const rails = kit === 'grid' ? ['Rail, 40 × 40 extrusion', 8] : kit === 'hoop' ? ['Rail, Ø20 tube', 6] : ['Cross rail, slot-together', 4];
+  const board = kit === 'ply' || kit === 'alply' ? '18 mm birch ply' : '18 mm OSB';
+  const rails = kit === 'grid' || kit === 'alply' ? ['Rail, 40 × 40 extrusion', 8] : kit === 'hoop' ? ['Rail, Ø20 tube', 6] : ['Cross rail, slot-together', 4];
   switch (type) {
-    case 'high': return [frame, rails, ['Shelf, 18 mm OSB, 1215 × 605', 2], ['Angled tray, folded aluminium', 1], ['Back panel, perforated steel', 1]];
-    case 'low': return [frame, rails, ['Shelf, 18 mm OSB, 1215 × 605', 2], ['Angled tray, folded aluminium', 1], ['Back panel, perforated steel', 1]];
-    case 'counter': return [frame, rails, ['Worktop, 18 mm OSB', 1], ['Shelf, 18 mm OSB, 1215 × 605', 1]];
+    case 'high': return [frame, rails, [`Shelf, ${board}, 1215 × 605`, 2], ['Angled tray, folded aluminium', 1], ['Back panel, perforated steel', 1]];
+    case 'low': return [frame, rails, [`Shelf, ${board}, 1215 × 605`, 2], ['Angled tray, folded aluminium', 1], ['Back panel, perforated steel', 1]];
+    case 'counter': return [frame, rails, [`Worktop, ${board}`, 1], [`Shelf, ${board}, 1215 × 605`, 1]];
     case 'fridge': return [['Plug-in fridge, 600 wide, 130 L', 1], ['Plinth', 1], ['Temperature logger', 1]];
-    case 'cart': return [['Cart frame, 30 × 30 aluminium', 1], ['Plywood lid with padlock hasp', 1], ['Crate runners', 6], ['Castor, 125 mm, 2 braked', 4], ['Sign mast', 1]];
+    case 'cart': return [['Cart frame, 30 × 30 aluminium', 1], ['Body panels, 18 mm birch ply', 4], ['Birch ply lid with padlock hasp', 1], ['Crate runners', 6], ['Castor, 125 mm, 2 braked', 4], ['Sign mast', 1]];
     case 'drawer': return [['Drawer shell, folded steel 660 × 460 × 260', 4], ['Drawer with rolled pull', 4], ['Top tray', 1], ['Plinth', 1]];
     default: return [];
   }

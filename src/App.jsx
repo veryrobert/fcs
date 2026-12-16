@@ -5,16 +5,19 @@ import {
   Spline, Grid3x3, Layers, Trees, CircleDot, Lightbulb, Signpost, Box, ShoppingBag, Presentation,
   Thermometer, ShoppingCart, Rows3, Rows2, RectangleHorizontal, Refrigerator, Archive, Square, PanelLeft,
   LayoutGrid, Trash2, ArrowLeft, ArrowRight, Maximize2, X, SlidersHorizontal, Download, Handshake,
-  MessageCircle, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
+  MessageCircle, ArrowUpRight, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
 } from 'lucide-react';
 import Scene, { ModuleViewer } from './Scene.jsx';
 import RoomPlan from './RoomPlan.jsx';
-import { TENT, SHOP, TROLLEY, FOODTRUCK, FRIDGE, CUPBOARD, I_BENT, I_FRAME, I_OSB, I_PLY, I_CRATELID, I_CRATEOPEN, I_LABEL, I_TOTE, I_ABOARD, I_COOLBOX, I_LOGGER } from './icons.js';
+import { TENT, SHOP, TROLLEY, FOODTRUCK, FRIDGE, CUPBOARD, I_BENT, I_FRAME, I_OSB, I_PLY, I_CRATELID, I_CRATEOPEN, I_LABEL, I_TOTE, I_ABOARD, I_COOLBOX, I_LOGGER, CHECKLIST, CONVERSATION, LOCKER } from './icons.js';
 const Svg = ({ src, className }) => <span className={'svgi' + (className ? ' ' + className : '')} dangerouslySetInnerHTML={{ __html: src }} />;
-const KIT_ILLO = { hoop: I_BENT, grid: I_FRAME, osb: I_OSB, ply: I_PLY };
+const KIT_ILLO = { alply: I_FRAME, hoop: I_BENT, grid: I_FRAME, osb: I_OSB, ply: I_PLY };
 const ACC_ILLO = { crateGrey: I_CRATELID, crateDisplay: I_CRATEOPEN, labels: I_LABEL, totes: I_TOTE, aboard: I_ABOARD, coolbox: I_COOLBOX, logger: I_LOGGER };
-const USE_ILLO = { away: TENT, standing: SHOP };
-import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT } from './data.js';
+const USE_ILLO = { away: TENT, standing: SHOP, pickup: LOCKER };
+const ROLE_ILLO = { student: CONVERSATION, staff: CHECKLIST };
+// Link back to the readiness assessment this builder follows on from
+const ASSESSMENT_URL = 'https://claude.ai/artifact/MayVVb64zqsFRpBXiHM95f';
+import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT } from './data.js';
 import { fillLayout, presetCells, cellsUsed, summarise, newId, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
 import { buildQuote } from './pdf.js';
@@ -28,17 +31,25 @@ const LEVEL_ICON = { 1: Tent, 2: Box, 3: Boxes, 4: Store };
 const PLACE_ICON = { wall: BrickWall, floating: Columns2, mobile: Move };
 const KIT_ICON = { hoop: Spline, grid: Grid3x3, osb: Layers, ply: Trees };
 const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge: Refrigerator, drawer: Archive, gap: Square, cart: ShoppingCart };
-const USE_ICON = { away: Tent, standing: Warehouse };
+const USE_ICON = { away: Tent, standing: Warehouse, pickup: Package };
 const POPUPS = [
   { id: 'cart', title: 'Cart', line: 'Six crates on castors, with a lid that locks.', icon: ShoppingCart, illo: TROLLEY },
-  { id: 'tent', title: 'Tent', line: 'A stall for outdoor sessions.', icon: Tent, soon: true, illo: TENT },
+  { id: 'tent', title: 'Tent', line: 'A stall for outdoor sessions and events.', icon: Tent, soon: true, illo: TENT },
   { id: 'truck', title: 'Food truck', line: 'A van fitted out to visit campuses.', icon: Truck, soon: true, illo: FOODTRUCK },
 ];
+// Options that aren't built yet open a short coming-soon page
+const SOON = {
+  standing: { title: 'Permanent pantry', illo: SHOP, text: 'Shelving that stays in place, with a fridge if you need one.' },
+  pickup: { title: 'Pick-up pantry', illo: LOCKER, text: 'A pantry with no staff on hand. People collect food from lockers, like a parcel locker for food.' },
+  tent: { title: 'Pop-up tent', illo: TENT, text: 'A stall for outdoor sessions and events.' },
+  truck: { title: 'Food truck', illo: FOODTRUCK, text: 'A van fitted out to visit campuses.' },
+};
+
 const ACC_ICON = { crateGrey: Box, crateDisplay: PackageOpen, labels: Tag, totes: ShoppingBag, aboard: Presentation, logger: Thermometer, coolbox: Snowflake, trolley: ShoppingCart };
 const KEYS = 'ABCDE';
 
 const START = {
-  stage: 'welcome', q: 0, use: null, popup: null, room: null, fridge: null,
+  stage: 'welcome', q: 0, role: null, use: null, popup: null, room: null, fridge: null, soon: null,
   kit: null, frame: 'Natural', highlight: 'blue', castors: false, lights: false, signs: true,
   accessories: {}, modules: [], name: '', run: { x: 0, y: 0, rot: 0 }, shapes: [],
 };
@@ -76,11 +87,14 @@ function Welcome({ start }) {
   return (
     <div className="welcome">
       <Mark className="welcome-mark" size={720} />
-      <Logo light />
+      <div className="welcome-top">
+        <Logo light />
+        <a className="welcome-link" href={ASSESSMENT_URL} target="_blank" rel="noopener noreferrer">Readiness assessment <ArrowUpRight size={16} /></a>
+      </div>
       <motion.div className="welcome-in" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
         <p className="eyebrow">Pantry kit builder</p>
         <h1>Build a pantry for your campus.</h1>
-        <p className="lead">Four questions, then a plan of your room and a 3D builder. You leave with a spec sheet and a cost estimate.</p>
+        <p className="lead">Four questions, then a 3D builder. You leave with a spec sheet and a cost estimate to take to whoever funds it.</p>
         <div className="row-start">
           <button className="btn white wide" onClick={start}>Start</button>
         </div>
@@ -92,9 +106,9 @@ function Welcome({ start }) {
 
 function Choice({ k, icon: Icon, illo, title, sub, line, on, pick, soon }) {
   return (
-    <button className={`choice ${on ? 'on' : ''} ${soon ? 'soon' : ''} ${illo ? 'illo' : ''}`} onClick={soon ? undefined : pick} disabled={soon} aria-disabled={soon || undefined}>
+    <button className={`choice ${on ? 'on' : ''} ${soon ? 'soon' : ''} ${illo ? 'illo' : ''}`} onClick={pick}>
       {illo ? <span className="ci-illo"><Svg src={illo} /></span> : Icon && <span className="ci"><Icon size={22} strokeWidth={1.8} /></span>}
-      <span className="choice-text"><span className="choice-t">{title}{sub && <span className="choice-s">{sub}</span>}</span>{line && <span className="choice-l">{line}</span>}</span>
+      <span className="choice-text"><span className="choice-t">{title}{soon ? <span className="choice-s">Coming soon</span> : sub && <span className="choice-s">{sub}</span>}</span>{line && <span className="choice-l">{line}</span>}</span>
       <Check size={18} className="tick" style={{ opacity: on ? 1 : 0 }} />
     </button>
   );
@@ -132,16 +146,18 @@ function Questions({ s, set, finish, home }) {
   const [blink, setBlink] = useState(null);
   const go = useCallback((n) => { setDir(n > s.q ? 1 : -1); if (n >= Q_COUNT) finish(); else if (n >= 0) set({ q: n }); }, [s.q, set, finish]);
   const pick = (patch, n) => { set(patch); setBlink(JSON.stringify(patch)); setTimeout(() => { setBlink(null); go(n); }, 380); };
-  const room = s.room || ROOM_DEFAULT;
-
+  const soonPage = (id) => { setBlink(id); setTimeout(() => { setBlink(null); set({ stage: 'soon', soon: id }); }, 380); };
+  const pickUse = (u) => (u.soon ? (set({ use: u.id }), soonPage(u.id)) : pick({ use: u.id }, 2));
+  const pickPopup = (p) => (p.soon ? (set({ popup: p.id }), soonPage(p.id)) : pick({ popup: p.id }, 3));
   useEffect(() => {
     const k = (e) => {
       if (e.target.tagName === 'INPUT') return;
       const key = e.key.toUpperCase();
-      if (s.q === 0 && 'AB'.includes(key) && key) pick({ use: USES['AB'.indexOf(key)].id }, 1);
-      else if (s.q === 1 && away && key === 'A') pick({ popup: 'cart' }, 2);
-      else if (s.q === 2 && (key === 'Y' || key === 'N')) pick({ fridge: key === 'Y' }, 3);
-      else if (s.q === 3 && 'ABCD'.includes(key) && key) pick({ kit: KITS['ABCD'.indexOf(key)].id, frame: 'Natural' }, 4);
+      if (!key || key.length !== 1) return;
+      if (s.q === 0 && 'AB'.includes(key)) pick({ role: ROLES['AB'.indexOf(key)].id }, 1);
+      else if (s.q === 1 && 'ABC'.includes(key)) pickUse(USES['ABC'.indexOf(key)]);
+      else if (s.q === 2 && 'ABC'.includes(key)) pickPopup(POPUPS['ABC'.indexOf(key)]);
+      else if (s.q === 3 && (key === 'Y' || key === 'N')) pick({ fridge: key === 'Y' }, 4);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -167,54 +183,70 @@ function Questions({ s, set, finish, home }) {
         <motion.div key={s.q} className="fq" custom={dir} variants={variants} initial="enter" animate="center" exit="exit">
           {s.q === 0 && (
             <>
-              <h2 className="qt">Pop-up or permanent?</h2>
+              <h2 className="qt">Are you staff or a student?</h2>
+              <p className="qh">This goes on your quote, and sets which funding routes we show.</p>
+              <div className="choices">
+                {ROLES.map((r, i) => <Choice key={r.id} k={KEYS[i]} illo={ROLE_ILLO[r.id]} title={r.title} line={r.line} on={s.role === r.id || blink === JSON.stringify({ role: r.id })} pick={() => pick({ role: r.id }, 1)} />)}
+              </div>
+            </>
+          )}
+          {s.q === 1 && (
+            <>
+              <h2 className="qt">Pop-up, permanent or pick-up?</h2>
               <p className="qh">This sets what it starts from. You can add to it after.</p>
               <div className="choices">
-                {USES.map((u, i) => <Choice key={u.id} k={KEYS[i]} illo={USE_ILLO[u.id]} title={u.title} line={u.line} on={s.use === u.id || blink === JSON.stringify({ use: u.id })} pick={() => pick({ use: u.id }, 1)} />)}
+                {USES.map((u, i) => <Choice key={u.id} k={KEYS[i]} illo={USE_ILLO[u.id]} title={u.title} line={u.line} soon={u.soon} on={s.use === u.id || blink === u.id || blink === JSON.stringify({ use: u.id })} pick={() => pickUse(u)} />)}
               </div>
-            </>
-          )}
-          {s.q === 1 && away && (
-            <>
-              <h2 className="qt">What kind of pop-up?</h2>
-              <p className="qh">More options are on the way.</p>
-              <div className="choices">
-                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} sub={p.soon ? 'Coming soon' : undefined} line={p.line} soon={p.soon} on={s.popup === p.id} pick={() => pick({ popup: p.id }, 2)} />)}
-              </div>
-            </>
-          )}
-          {s.q === 1 && !away && (
-            <>
-              <h2 className="qt">How big is the room?</h2>
-              <p className="qh">Measure wall to wall. You'll place the pantry on a plan of it next.</p>
-              <RoomInputs s={s} set={set} onDone={() => go(2)} />
             </>
           )}
           {s.q === 2 && (
             <>
-              <h2 className="qt">Will you hold chilled food?</h2>
-              <p className="qh">Chilled food is kept at 0 to 5 °C, with readings logged.</p>
+              <h2 className="qt">What kind of pop-up?</h2>
+              <p className="qh">The cart is ready to build. The others are on the way.</p>
               <div className="choices">
-                <Choice k="Y" illo={FRIDGE} title="Yes" line={away ? 'Adds a cool box to the cart' : 'Adds a fridge bay at the end of the run. It needs a socket.'} on={s.fridge === true} pick={() => pick({ fridge: true }, 3)} />
-                <Choice k="N" illo={CUPBOARD} title="No" line="Shelf-stable food for now" on={s.fridge === false} pick={() => pick({ fridge: false }, 3)} />
+                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} line={p.line} soon={p.soon} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
               </div>
             </>
           )}
           {s.q === 3 && (
             <>
-              <h2 className="qt">Which material?</h2>
-              <p className="qh">Prices are for your starting layout. You can switch later.</p>
+              <h2 className="qt">Will you hold chilled food?</h2>
+              <p className="qh">Chilled food is kept at 0 to 5 °C, with readings logged.</p>
               <div className="choices">
-                {KITS.map((kt, i) => {
-                  const mods = layoutFor(s.use || 'standing', room.w, !!s.fridge);
-                  const est = summarise({ ...s, kit: kt.id, frame: 'Natural', modules: mods, placement: away ? 'mobile' : 'wall', castors: false, accessories: startExtras(s) });
-                  return <Choice key={kt.id} k={KEYS[i]} illo={KIT_ILLO[kt.id]} title={kt.title} sub={`about ${euro(est.total)}`} line={kt.line} on={s.kit === kt.id} pick={() => pick({ kit: kt.id, frame: 'Natural' }, 4)} />;
-                })}
+                <Choice k="Y" illo={FRIDGE} title="Yes" line="Adds a cool box to the cart" on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
+                <Choice k="N" illo={CUPBOARD} title="No" line="Shelf-stable food for now" on={s.fridge === false} pick={() => pick({ fridge: false }, 4)} />
               </div>
             </>
           )}
         </motion.div>
       </AnimatePresence>
+    </div>
+  );
+}
+
+function Soon({ s, set, home }) {
+  const it = SOON[s.soon] || SOON.standing;
+  const fromPopup = s.soon === 'tent' || s.soon === 'truck';
+  const back = () => set({ stage: 'q', q: fromPopup ? 2 : 1 });
+  const cart = () => set({ stage: 'q', q: 3, use: 'away', popup: 'cart', soon: null });
+  return (
+    <div className="form">
+      <div className="progress"><span style={{ width: `${((fromPopup ? 3 : 2) / Q_COUNT) * 100}%` }} /></div>
+      <div className="form-top">
+        <Logo />
+        <span className="step"><button className="link back" onClick={back}><ArrowLeft size={16} /> Back</button></span>
+      </div>
+      <motion.div className="fq soon-page" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+        <span className="soon-illo"><Svg src={it.illo} /></span>
+        <p className="eyebrow pink">Coming soon</p>
+        <h2 className="qt">{it.title}</h2>
+        <p className="qh">{it.text} It isn't ready yet. It will be a standard kit rather than a builder.</p>
+        <p className="qh">For now, you can build a pop-up cart.</p>
+        <div className="soon-btns">
+          <button className="btn" onClick={cart}>Build a pop-up cart</button>
+          <button className="btn ghost" onClick={back}>Back to the choices</button>
+        </div>
+      </motion.div>
     </div>
   );
 }
@@ -296,12 +328,9 @@ function StylePanel({ s, set }) {
     <div className="opts">
       <section>
         <h3>Kit</h3>
-        <div className="kits">
-          {KITS.map((k) => { const I = KIT_ICON[k.id]; return (
-            <button key={k.id} className={`kit ${s.kit === k.id ? 'on' : ''}`} onClick={() => set({ kit: k.id, frame: k.frames.includes(s.frame) ? s.frame : 'Natural' })}>
-              <span className="kit-illo"><Svg src={KIT_ILLO[k.id]} /></span><span className="kit-n">{k.title}</span><span className="small muted">{k.line}</span>
-            </button>
-          ); })}
+        <div className="kit-fixed">
+          <span className="kit-illo"><Svg src={KIT_ILLO[kit.id]} /></span>
+          <span className="t-text"><span className="kit-n">{kit.title}</span><span className="small muted db">The pop-up kit comes in one material.</span></span>
         </div>
       </section>
       <section>
@@ -324,7 +353,7 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
     <div className="opts">
       <section>
         <div className="stats">
-          <span><Ruler size={16} /><strong>{fmtM(sum.length)}</strong> of {fmtM(fit(s).axis / 1000)}</span>
+          <span><Ruler size={16} /><strong>{fmtM(sum.length)}</strong> long</span>
           <span><LayoutGrid size={16} /><strong>{sum.area.toFixed(1)} m²</strong></span>
           <span><Box size={16} /><strong>{sum.spaces}</strong> crate spaces</span>
         </div>
@@ -332,12 +361,11 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
       <section>
         <h3>Placement</h3>
         <p className="place-read">{{ wall: 'Against a wall', floating: 'Standing free', mobile: 'Moves on castors' }[s.placement]}</p>
-        <p className="small muted">{s.placement === 'mobile' ? 'A pop-up on castors.' : 'Set by where it sits on the room plan.'}</p>
-        <button className="btn ghost small-btn" onClick={openRoom}><MapIcon size={16} /> Open the room plan</button>
+        <p className="small muted">A pop-up on castors, wheeled out for each session.</p>
       </section>
       <section>
         <h3>Modules, left to right</h3>
-        {s.modules.length === 0 && <p className="small muted">Use the + at either end of the pantry to add a module.</p>}
+        {s.modules.length === 0 && <p className="small muted">Nothing here. Use Undo, or Start again.</p>}
         {s.modules.map((m, idx) => { const I = MOD_ICON[m.type]; return (
           <div key={m.id} className={`mrow ${selectedId === m.id ? 'sel' : ''}`}>
             <button className="mrow-main" onClick={() => select(m.id)}><span className="ci sm"><I size={17} /></span><span>{MODULES[m.type].name}</span></button>
@@ -485,8 +513,9 @@ function Quote({ s, set, snapshot, back }) {
               <dl className="facts-list">
                 <div><dt>Run</dt><dd>{fmtM(sum.length)} long, {sum.area.toFixed(1)} m² of floor <span className="mm">{sum.mm.length} × {sum.mm.depth} mm</span></dd></div>
                 <div><dt>Kit</dt><dd>{KITS.find((k) => k.id === s.kit).title}, {s.frame.toLowerCase()} frame, {HIGHLIGHTS.find((h) => h.id === s.highlight).name.toLowerCase()} highlight</dd></div>
-                <div><dt>Use</dt><dd><span className="lvl"><UI size={15} /> {USES.find((u) => u.id === s.use).title}</span></dd></div>
-                <div><dt>Room</dt><dd>{s.room.w / 1000} × {s.room.h / 1000} m, {{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}</dd></div>
+                {s.role && <div><dt>Asked by</dt><dd>{ROLES.find((r) => r.id === s.role).title}</dd></div>}
+                <div><dt>Use</dt><dd><span className="lvl"><UI size={15} /> {USES.find((u) => u.id === s.use).title}{s.use === 'away' && s.popup === 'cart' ? ' cart, on castors' : ''}</span></dd></div>
+                {s.use !== 'away' && <div><dt>Room</dt><dd>{s.room.w / 1000} × {s.room.h / 1000} m, {{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}</dd></div>}
                 <div><dt>Crates</dt><dd>Space for {sum.spaces}, {sum.supplied ? `${sum.supplied} supplied` : 'none supplied'}<span className="mm">Add crates on the extras page.</span></dd></div>
                 <div><dt>First build</dt><dd>{bt.label}<span className="mm">Estimate. Later builds are quicker.</span></dd></div>
               </dl>
@@ -500,9 +529,12 @@ function Quote({ s, set, snapshot, back }) {
               </tbody></table>
               <p className="small muted">The estimate is this total give or take 12%, because partners set their own prices.</p>
             </Accordion>
+            <Accordion icon={Euro} title="Funding" meta={s.role ? `For ${s.role === 'staff' ? 'staff' : 'students'}` : undefined} open={open === 'fund'} toggle={() => tog('fund')}>
+              <Funding role={s.role} />
+            </Accordion>
             <Accordion icon={Handshake} title="Speak to a partner" open={open === 'partner'} toggle={() => tog('partner')}>
               <p className="small muted">Example partners for the prototype.</p>
-              {[['Timber partner', 'Cuts and supplies the OSB and plywood parts', ['osb', 'ply'], Trees], ['Aluminium partner', 'Bends and supplies the aluminium frames', ['hoop', 'grid'], Spline], ['Funding partner', 'Grants and sponsorship for campus pantries', null, Handshake]].map(([n, l, kits, I]) => (
+              {[['Timber partner', 'Cuts and supplies the OSB and plywood parts', ['osb', 'ply', 'alply'], Trees], ['Aluminium partner', 'Makes and supplies the aluminium frames', ['hoop', 'grid', 'alply'], Spline], ['Funding partner', 'Grants and sponsorship for campus pantries', null, Handshake]].map(([n, l, kits, I]) => (
                 <div key={n} className="partner">
                   <I size={20} className="t-icon" />
                   <span className="t-text"><strong>{n}</strong><span className="small muted db">{l}{kits && kits.includes(s.kit) ? ' · matches your kit' : ''}</span></span>
@@ -525,6 +557,31 @@ function Quote({ s, set, snapshot, back }) {
         </div>
       </div>
     </motion.div>
+  );
+}
+
+// Funding routes found in the Beta 2 research, split by who applies
+const FUNDS = {
+  student: [
+    ['College funds', 'Apply to your own college. TU Dublin\u2019s Green-Campus call has a \u20ac20,000 pool, Trinity\u2019s EDI Fund gives \u20ac10,000 a year, and UCC\u2019s Alumni Fund pays for equipment.'],
+    ['EU Solidarity Project', 'Five or more people aged 18\u201330 get \u20ac630 a month for two to 12 months, through L\u00e9argas.'],
+    ['Stop Hunger Ireland', 'Sodexo\u2019s competition with Enactus, for student food projects at Irish universities.'],
+  ],
+  staff: [
+    ['College budgets', 'Apply to student services, sustainability or alumni budgets. DCU\u2019s Student Life pays for its pantry.'],
+  ],
+  both: [
+    ['Top-up funds', 'Lidl Green Fund (\u20ac100,000 in 2026), Tesco Community Fund, and council waste prevention grants of up to \u20ac1,500.'],
+    ['Larger grants', 'Circular Economy Innovation Grants, about \u20ac45,000 a project.'],
+  ],
+};
+function Funding({ role }) {
+  const own = role ? FUNDS[role] : [...FUNDS.student, ...FUNDS.staff];
+  return (
+    <div className="funds">
+      {[...own, ...FUNDS.both].map(([t, l]) => <div key={t} className="fund"><strong>{t}</strong><span className="small muted db">{l}</span></div>)}
+      <p className="small muted">Check dates and amounts with each fund before applying.</p>
+    </div>
   );
 }
 
@@ -569,7 +626,7 @@ export default function App() {
       const run = use === 'away'
         ? { x: snap((room.w - len) / 2), y: snap((room.h - 700) / 2), rot: 0 }
         : { x: snap((room.w - len) / 2), y: 0, rot: 0 };
-      const next = { ...st, use, room, kit: st.kit ?? 'grid', fridge: !!st.fridge, modules, accessories: startExtras({ use, fridge: st.fridge }), castors: use === 'away', shapes: [] };
+      const next = { ...st, use, room, kit: POPUP_KIT, fridge: !!st.fridge, modules, accessories: startExtras({ use, fridge: st.fridge }), castors: use === 'away', shapes: [] };
       return { ...next, run: keepRun(next, run) };
     });
     setView('3d');
@@ -649,6 +706,7 @@ export default function App() {
       </>
     );
   }
+  if (s.stage === 'soon') return <Soon s={s} set={set} />;
   if (s.stage === 'quote') return <Quote s={s} set={set} snapshot={snapshot} back={() => set({ stage: 'build' })} />;
 
   const sp = space(s);
@@ -716,7 +774,7 @@ export default function App() {
   );
   const viewsEl = (
     <div className="seg views">
-      {[['room', 'Room'], ['3d', '3D'], ['front', 'Front'], ['side', 'Side']].map(([id, l]) => {
+      {[['3d', '3D'], ['front', 'Front'], ['side', 'Side']].map(([id, l]) => {
         const I = { room: MapIcon, '3d': Box, front: Square, side: PanelLeft }[id];
         return <button key={id} className={view === id ? 'on' : ''} onClick={() => setView(id)} aria-label={l}><I size={15} /><span className="hide-sm">{l}</span></button>;
       })}
@@ -817,7 +875,7 @@ export default function App() {
           </div>
           <div className="stage-body">
             <div className="canvas">
-              <Scene captureRef={captureRef} lines={lines} canAdd={sp.canAdd} hidePlus={view === 'room'} inset={inspectorOpen ? 360 : 0} insetB={0} insetT={0} s={s} selectedId={selectedId}
+              <Scene captureRef={captureRef} lines={lines} canAdd={sp.canAdd} hidePlus inset={inspectorOpen ? 360 : 0} insetB={0} insetT={0} s={s} selectedId={selectedId}
                 onSelect={(id) => { select(id); setAddAt(null); setSelShape(null); }} view={view === 'room' ? '3d' : view} glRef={glRef}
                 addAt={addAt} onAdd={(side) => { setAddAt(side); select(null); setSelShape(null); }} menu={null} addMenu={null} />
             </div>
@@ -866,7 +924,7 @@ export default function App() {
   return (
     <motion.div className="builder" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }}>
       <div className="canvas">
-        <Scene captureRef={captureRef} lines={lines} canAdd={sp.canAdd} hidePlus={!!tab || view === 'room'} inset={0} insetB={bottomH} insetT={64} s={s} selectedId={selectedId} onSelect={(id) => { select(id); setAddAt(null); if (id) { setTab(null); setSelShape(null); } }} view={view === 'room' ? '3d' : view} glRef={glRef}
+        <Scene captureRef={captureRef} lines={lines} canAdd={sp.canAdd} hidePlus inset={0} insetB={bottomH} insetT={64} s={s} selectedId={selectedId} onSelect={(id) => { select(id); setAddAt(null); if (id) { setTab(null); setSelShape(null); } }} view={view === 'room' ? '3d' : view} glRef={glRef}
           addAt={addAt} onAdd={(side) => { setAddAt(side); select(null); setTab(null); }} menu={null} addMenu={null} />
       </div>
       {view === 'room' && (

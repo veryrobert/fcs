@@ -1,25 +1,27 @@
 import React, { useMemo, useRef, useEffect, createContext, useContext } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Edges, ContactShadows, Html, RoundedBox, Environment, Lightformer, SoftShadows } from '@react-three/drei';
-import { EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
+import { EffectComposer, N8AO, SMAA, ToneMapping, Vignette, Noise } from '@react-three/postprocessing';
+import { ToneMappingMode, BlendFunction } from 'postprocessing';
 
 export const Look = createContext({ lines: false });
+// Material values from the render test's studio look
 const MAT = {
-  metal: { roughness: 0.32, metalness: 0.85 },
+  metal: { roughness: 0.4, metalness: 0.7 },
   coat: { roughness: 0.5, metalness: 0.08 },
-  wood: { roughness: 0.88, metalness: 0 },
-  plastic: { roughness: 0.55, metalness: 0 },
-  paint: { roughness: 0.45, metalness: 0.05 },
-  rubber: { roughness: 0.85, metalness: 0 },
+  wood: { roughness: 0.78, metalness: 0 },
+  plastic: { roughness: 0.7, metalness: 0 },
+  paint: { roughness: 0.6, metalness: 0 },
+  rubber: { roughness: 0.9, metalness: 0 },
 };
 import * as THREE from 'three';
+import { woodTextures, woodFor, woodBoxGeometry, TEXM } from './textures.js';
 import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CRATES } from './data.js';
 
 const K = 0.001;
 const INK = '#1d2b44';
 const OSB = '#d6b88a';
-const CRATE = '#a9adb3';
+const CRATE = '#b5b8bc';
 const D = DEPTH * K;
 
 const ease = (t) => 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
@@ -28,6 +30,18 @@ function Box({ size, position, color, edges = true, rotation, emissive, opacity,
   const { lines } = useContext(Look);
   const m = MAT[kind] || MAT.plastic;
   const r = Math.min(0.006, Math.min(...size) / 2.2);
+  // Natural OSB and birch get a generated texture, with UVs in metres so the grain isn't stretched
+  const wood = !lines && kind === 'wood' ? woodFor(color) : null;
+  const pp = position || [0, 0, 0];
+  const geo = useMemo(() => (wood ? woodBoxGeometry(size[0], size[1], size[2], pp[0] * 3.1 + pp[1] * 7.3 + pp[2] * 1.7 + size[0] + size[1] * 2) : null), [wood, size[0], size[1], size[2], pp[0], pp[1], pp[2]]);
+  if (wood) {
+    const t = woodTextures();
+    return (
+      <mesh geometry={geo} position={position} rotation={rotation} castShadow receiveShadow onClick={onClick}>
+        <meshStandardMaterial map={wood === 'osb' ? t.osb : t.birch} bumpMap={wood === 'osb' ? t.osbBump : t.birchBump} bumpScale={wood === 'osb' ? 1.2 : 0.6} roughness={wood === 'osb' ? 0.88 : 0.75} metalness={0} />
+      </mesh>
+    );
+  }
   const mat = <meshStandardMaterial color={color} roughness={lines ? 0.85 : m.roughness} metalness={lines ? 0.05 : m.metalness} emissive={emissive || '#000'} emissiveIntensity={emissive ? 1.4 : 0} transparent={opacity !== undefined} opacity={opacity ?? 1} />;
   if (!lines && r > 0.0015) {
     return <RoundedBox args={size} radius={r} smoothness={2} position={position} rotation={rotation} castShadow receiveShadow onClick={onClick}>{mat}</RoundedBox>;
@@ -104,13 +118,20 @@ function threeCrates(a, iw, y, z, opts) {
 function Castor({ x, z }) {
   return (
     <group position={[x, 0, z]}>
-      <B x={-0.025} y={0.09} z={-0.025} w={0.05} h={0.035} d={0.05} color="#55585d" edges={false} />
+      <B x={-0.025} y={0.09} z={-0.025} w={0.05} h={0.035} d={0.05} color="#3a3c40" kind="coat" edges={false} />
+      <B x={-0.022} y={0.05} z={-0.006} w={0.006} h={0.045} d={0.012} color="#3a3c40" kind="coat" edges={false} />
+      <B x={0.016} y={0.05} z={-0.006} w={0.006} h={0.045} d={0.012} color="#3a3c40" kind="coat" edges={false} />
       <mesh position={[0, 0.05, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.05, 0.05, 0.03, 20]} />
-        <meshStandardMaterial color="#2e3136" roughness={0.8} />
+        <cylinderGeometry args={[0.05, 0.05, 0.03, 24]} />
+        <CastorWheel />
       </mesh>
     </group>
   );
+}
+
+function CastorWheel() {
+  const { lines } = useContext(Look);
+  return <meshStandardMaterial color={lines ? '#2e3136' : '#e4c31f'} roughness={lines ? 0.8 : 0.55} />;
 }
 
 function hoopPath(H, Dd, r = 0.09) {
@@ -143,7 +164,11 @@ function Tube({ x0, x1, y, z, color, r = 0.01, metal = true }) {
   );
 }
 
-function Frame({ kit, W, H, color, fk }) {
+const PLY = '#e9d6b4';
+// The pop-up kit (alply) uses the square aluminium frame with birch ply boards
+const frameKit = (kit) => (kit === 'alply' ? 'grid' : kit);
+function Frame({ kit: k, W, H, color, fk }) {
+  const kit = frameKit(k);
   if (kit === 'hoop') {
     return (
       <group>
@@ -202,17 +227,25 @@ function SidePanel({ x, H, color, Dd = D }) {
     const s = new THREE.Shape();
     rrect(s, 0, 0, Dd, H, 0.05, false);
     if (H > 1) s.holes.push(rrect(s, 0.1, 0.22, Dd - 0.2, H - 0.42, 0.06, true));
-    return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 10 });
+    const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 10 });
+    const uv = g.attributes.uv; // shape units are metres: turn the grain vertical
+    for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, v / TEXM + 0.37, u / TEXM + 0.11); }
+    return g;
   }, [H, Dd]);
+  const wood = !lines ? woodFor(color) : null;
+  const tx = wood ? woodTextures() : null;
   return (
     <mesh geometry={geo} position={[x + t, 0, 0]} rotation={[0, -Math.PI / 2, 0]} castShadow receiveShadow>
-      <meshStandardMaterial color={color} roughness={0.85} metalness={0} />
+      {wood
+        ? <meshStandardMaterial map={wood === 'osb' ? tx.osb : tx.birch} bumpMap={wood === 'osb' ? tx.osbBump : tx.birchBump} bumpScale={wood === 'osb' ? 1.2 : 0.6} roughness={wood === 'osb' ? 0.88 : 0.75} metalness={0} />
+        : <meshStandardMaterial color={color} roughness={0.85} metalness={0} />}
       {lines && <Edges threshold={20} color={INK} />}
     </mesh>
   );
 }
 
-function Rails({ kit, a, iw, y, color, fk }) {
+function Rails({ kit: k, a, iw, y, color, fk }) {
+  const kit = frameKit(k);
   if (kit === 'hoop') return <group><Tube x0={a} x1={a + iw} y={y - 0.01} z={D - 0.06} color={color} metal={fk === 'metal'} /><Tube x0={a} x1={a + iw} y={y - 0.01} z={0.06} color={color} metal={fk === 'metal'} /></group>;
   if (kit === 'grid') return <group><B x={a} y={y - 0.04} z={D - 0.08} w={iw} h={0.04} d={0.04} color={color} kind={fk} /><B x={a} y={y - 0.04} z={0.04} w={iw} h={0.04} d={0.04} color={color} kind={fk} /></group>;
   return <group><B x={a} y={y - 0.05} z={D - 0.07} w={iw} h={0.05} d={0.018} color={color} kind={fk} /><B x={a} y={y - 0.05} z={0.05} w={iw} h={0.05} d={0.018} color={color} kind={fk} /></group>;
@@ -233,7 +266,7 @@ function AngledTray({ a, iw, yf, hl, preset }) {
 function Bay({ type, kit, W, frame, hl, lights, signs, preset, fk }) {
   const H = MODULES[type].h * K;
   const a = 0.04, iw = W - 0.08;
-  const shelfCol = kit === 'ply' ? '#e7d3ae' : OSB;
+  const shelfCol = kit === 'ply' || kit === 'alply' ? '#e7d3ae' : OSB;
   const z0 = 0.05;
   const parts = [];
   parts.push(<Frame key="f" kit={kit} W={W} H={H} color={frame} fk={fk} />);
@@ -307,7 +340,7 @@ export function ModuleBody({ m, s, selected, fill }) {
   if (['high', 'low', 'counter'].includes(m.type)) body = <Bay type={m.type} kit={s.kit} W={W} frame={frame} hl={hl} lights={s.lights} signs={s.signs} preset={m.preset} fk={fk} />;
   else if (m.type === 'fridge') body = <Fridge W={W} />;
   else if (m.type === 'cart') body = <Trolley s={s} x={0} z={0.02} />;
-  else if (m.type === 'drawer') body = <Drawers W={W} frame={s.kit === 'hoop' || s.kit === 'grid' ? frame : '#ecebe7'} hl={hl} n={4} />;
+  else if (m.type === 'drawer') body = <Drawers W={W} frame={['hoop', 'grid', 'alply'].includes(s.kit) ? frame : '#ecebe7'} hl={hl} n={4} />;
   const f = fill ? { s: fill.s, d: fill.d } : null;
   return (
     <Fill.Provider value={f}>
@@ -356,21 +389,23 @@ function Animated({ x, delay, children, onClick }) {
 
 function Trolley({ s, x, z }) {
   const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
-  const kit = s.kit || 'hoop';
-  const frame = (FRAME_HEX[s.frame] || FRAME_HEX.Natural)[kit] || FRAME_HEX.Natural[kit];
+  const sk = s.kit || 'hoop';
+  const kit = frameKit(sk);
+  const frame = (FRAME_HEX[s.frame] || FRAME_HEX.Natural)[sk] || FRAME_HEX.Natural[sk];
   const fk = kit === 'osb' || kit === 'ply' ? 'wood' : s.frame === 'Natural' ? 'metal' : 'coat';
   const board = kit === 'osb' || kit === 'ply';
   const W = 0.905, Dd = 0.66, Hf = 0.97, p = 0.04, t = 0.018;
-  // Board kits: the cart is built from the boards. Metal kits: a white body inside the frame with a board top and door.
-  const bodyCol = board ? frame : '#f3f2ee';
-  const topCol = board ? frame : OSB;
+  // Board kits: the cart is built from the boards. Metal kits: a body inside the frame with a board top and door.
+  // The pop-up kit (alply) has a birch ply body, top and door inside the aluminium frame.
+  const bodyCol = board ? frame : sk === 'alply' ? PLY : '#f3f2ee';
+  const topCol = board ? frame : sk === 'alply' ? PLY : OSB;
   const inset = kit === 'grid' ? p : board ? t : 0.03;
   return (
     <group position={[x, 0, z]}>
       {[[0.08, 0.08], [W - 0.08, 0.08], [0.08, Dd - 0.08], [W - 0.08, Dd - 0.08]].map(([cx, cz], i) => <Castor key={i} x={cx} z={cz} />)}
       <group position={[0, 0.125, 0]}>
         <B x={0} y={0} z={0} w={W} h={0.04} d={Dd} color="#bfc2c6" kind="metal" />
-        <B x={inset} y={0.04} z={0.03} w={W - 2 * inset} h={0.76} d={Dd - 0.06} color={bodyCol} kind={board ? 'wood' : 'plastic'} />
+        <B x={inset} y={0.04} z={0.03} w={W - 2 * inset} h={0.76} d={Dd - 0.06} color={bodyCol} kind={board || sk === 'alply' ? 'wood' : 'plastic'} />
         <B x={inset + 0.01} y={0.06} z={Dd - 0.03} w={0.41} h={0.72} d={0.02} color={topCol} kind="wood" />
         <B x={board ? t : kit === 'grid' ? p : 0.02} y={0.8} z={0.02} w={W - 2 * (board ? t : kit === 'grid' ? p : 0.02)} h={0.08} d={Dd - 0.04} color={topCol} kind="wood" />
         <B x={W - inset - 0.02} y={0.88} z={0.2} w={0.006} h={0.1} d={0.3} color={hl} />
@@ -493,9 +528,102 @@ function Rig({ cx, cz, len, view, depth, H, inset = 0, insetB = 0, insetT = 0 })
   return null;
 }
 
+// Studio backdrop: a dome with a flat floor and a wide cove, so the camera can go all the way round
+const DOME_LO = '#eef0f2', DOME_HI = '#d3d8de';
+function domeGeometry() {
+  const R = 40, cove = 8, floorR = R - cove;
+  const prof = [];
+  for (let r = 0; r < floorR; r += 1) prof.push(new THREE.Vector2(r, 0));
+  for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI / 2; prof.push(new THREE.Vector2(floorR + Math.sin(a) * cove, cove - Math.cos(a) * cove)); }
+  for (let i = 1; i <= 24; i++) { const a = (i / 24) * Math.PI / 2; prof.push(new THREE.Vector2(R * Math.cos(a) + 0.0001, cove + R * Math.sin(a))); }
+  const g = new THREE.LatheGeometry(prof, 96);
+  const lo = new THREE.Color(DOME_LO), hi = new THREE.Color(DOME_HI), c = new THREE.Color();
+  const pos = g.attributes.position; const col = [];
+  // the gradient starts above eye level, so no line shows where the floor meets the curve
+  for (let i = 0; i < pos.count; i++) { c.copy(lo).lerp(hi, THREE.MathUtils.smoothstep(pos.getY(i), 1.4, 16)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+let domeGeo = null;
+function Dome({ x, z }) {
+  if (!domeGeo) domeGeo = domeGeometry();
+  return (
+    <mesh geometry={domeGeo} position={[x, 0, z]} raycast={() => null}>
+      <meshBasicMaterial vertexColors toneMapped={false} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+// Soft floor shadows, painted rather than rendered, so they stay soft from every angle
+let blobTex = null;
+function blobTexture() {
+  if (blobTex) return blobTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const rect = (blur, inset) => { g.shadowColor = 'rgba(0,0,0,1)'; g.shadowBlur = blur; g.shadowOffsetX = 1000; g.fillStyle = '#000'; g.fillRect(inset - 1000, inset, 256 - 2 * inset, 256 - 2 * inset); };
+  rect(48, 56);
+  const dot = document.createElement('canvas'); dot.width = dot.height = 128;
+  const d = dot.getContext('2d'); const r = d.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(0.35, 'rgba(0,0,0,0.35)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+  d.fillStyle = r; d.fillRect(0, 0, 128, 128);
+  blobTex = { rect: new THREE.CanvasTexture(c), dot: new THREE.CanvasTexture(dot) };
+  return blobTex;
+}
+function Blob({ x, z, w, d, opacity, tex }) {
+  return (
+    <mesh position={[x, 0.003, z]} rotation-x={-Math.PI / 2} renderOrder={1} raycast={() => null}>
+      <planeGeometry args={[w, d]} />
+      <meshBasicMaterial map={tex} color="#2b323b" transparent opacity={opacity} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+// feet: [{ x, z, w, d, castors }] in world metres, x and z at the footprint's centre
+function FloorShadows({ feet }) {
+  const t = blobTexture();
+  return (
+    <group>
+      {feet.map((f, i) => (
+        <group key={i}>
+          <Blob x={f.x} z={f.z + 0.06} w={f.w * 1.9} d={f.d * 1.9} opacity={0.42} tex={t.rect} />
+          <Blob x={f.x} z={f.z + 0.02} w={f.w * 1.35} d={f.d * 1.35} opacity={0.32} tex={t.rect} />
+          {f.castors && [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], j) => (
+            <Blob key={j} x={f.x + sx * (f.w / 2 - 0.07)} z={f.z + sz * (f.d / 2 - 0.08)} w={0.16} d={0.16} opacity={0.5} tex={t.dot} />
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function Stage({ len, cz, wall, lines, hq, shadows = true, soft = true }) {
   const span = Math.max(6, len + 4);
   const tgt = useMemo(() => new THREE.Object3D(), []);
+  if (!lines) {
+    return (
+      <>
+        <color attach="background" args={['#dfe3e8']} />
+        <Dome x={len / 2} z={cz} />
+        <hemisphereLight args={['#fbfcfe', '#d6dbe1', 0.55]} />
+        <primitive object={tgt} position={[len / 2, 0, cz]} />
+        <directionalLight position={[len / 2 + 1.5, 5, cz + 4]} target={tgt} intensity={0.8} color="#fffaf3" castShadow={shadows}
+          shadow-mapSize={hq ? [2048, 2048] : [1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.02}
+          shadow-camera-left={-span / 2} shadow-camera-right={span / 2} shadow-camera-top={span / 2} shadow-camera-bottom={-span / 2} shadow-camera-far={20} />
+        <Environment resolution={256} frames={1}>
+          <Lightformer form="rect" intensity={3.6} color="#fffaf3" position={[0, 5, 2.5]} rotation-x={Math.PI / 2} scale={[7, 4, 1]} />
+          <Lightformer form="rect" intensity={1.3} color="#ffffff" position={[0, 1.5, 9]} scale={[12, 4, 1]} />
+          <Lightformer form="rect" intensity={1.5} color="#ffffff" position={[-5, 3, 0]} rotation-y={Math.PI / 2} scale={[0.6, 6, 1]} />
+          <Lightformer form="rect" intensity={0.4} color="#eef1f5" position={[0, 2, -6]} rotation-y={Math.PI} scale={[12, 6, 1]} />
+        </Environment>
+        {hq && soft && <SoftShadows size={14} samples={20} focus={0.8} />}
+        {wall && (
+          <mesh position={[len / 2, 1.7, -0.06]} renderOrder={-1}>
+            <planeGeometry args={[len + 14, 3.4]} />
+            <meshBasicMaterial color="#f1f3f5" toneMapped={false} depthWrite={false} />
+          </mesh>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <color attach="background" args={['#e9f0fa']} />
@@ -542,10 +670,20 @@ function Stage({ len, cz, wall, lines, hq, shadows = true, soft = true }) {
 function Post({ hq }) {
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <N8AO aoRadius={0.4} distanceFalloff={0.5} intensity={hq ? 1.8 : 1.5} color="#0b2a5e" halfRes={!hq} quality={hq ? 'high' : 'low'} />
+      <N8AO aoRadius={0.12} distanceFalloff={0.3} intensity={1.1} color="#2a3038" halfRes={!hq} quality={hq ? 'medium' : 'low'} />
+      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+      <Vignette offset={0.3} darkness={0.35} />
+      <Noise opacity={0.03} premultiply blendFunction={BlendFunction.NORMAL} />
       <SMAA />
     </EffectComposer>
   );
+}
+
+// Neutral tone mapping for the studio look; R3F's flat prop resets it when Lines is toggled
+function ToneMap({ lines }) {
+  const { gl } = useThree();
+  useEffect(() => { gl.toneMapping = lines ? THREE.NoToneMapping : THREE.NeutralToneMapping; }, [gl, lines]);
+  return null;
 }
 
 function Capture({ apiRef, box }) {
@@ -608,9 +746,14 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
   return (
     <Look.Provider value={{ lines }}>
     <Canvas flat={lines} shadows dpr={[1, hq ? 2 : 1.5]} gl={{ preserveDrawingBuffer: true, antialias: lines, powerPreference: 'high-performance' }} camera={{ position: [4, 2, 5], fov: 32 }}
-      onCreated={({ gl }) => { if (glRef) glRef.current = gl; }} onPointerMissed={() => onSelect && onSelect(null)}>
+      onCreated={({ gl }) => { if (glRef) glRef.current = gl; if (!lines) gl.toneMapping = THREE.NeutralToneMapping; }} onPointerMissed={() => onSelect && onSelect(null)}>
+      <ToneMap lines={lines} />
       <Stage len={len} cz={cz} wall={wall} lines={lines} hq={hq} shadows={view !== 'plan' && !lines} />
-      {view !== 'plan' && <ContactShadows key={`cs-${s.modules.map((m) => m.type).join('')}-${s.placement}`} position={[len / 2, 0.001, cz]} scale={Math.max(6, len + 4)} blur={2.2} opacity={lines ? 0.3 : 0.45} far={1.6} resolution={1024} color="#0b2a5e" />}
+      {view !== 'plan' && !lines && <FloorShadows feet={[
+        ...placed.filter(({ m }) => m.type !== 'gap').map(({ m, x }) => { const W = MODULES[m.type].cells * CELL * K; return { x: x + W / 2, z: cz, w: W, d: D, castors: m.type === 'cart' || !!(s.castors || s.placement === 'mobile') }; }),
+        ...Array.from({ length: trolleys }, (_, i) => ({ x: len + 0.45 + i * 1.05 + 0.4525, z: D - 0.66 + 0.33, w: 0.905, d: 0.66, castors: true })),
+      ]} />}
+      {view !== 'plan' && lines && <ContactShadows key={`cs-${s.modules.map((m) => m.type).join('')}-${s.placement}`} position={[len / 2, 0.001, cz]} scale={Math.max(6, len + 4)} blur={2.2} opacity={lines ? 0.3 : 0.45} far={1.6} resolution={1024} color="#0b2a5e" />}
       {placed.map(({ m, x, fill }, i) => (
         <Animated key={`${m.id}-${kitKey}`} x={x} delay={i * 0.07} onClick={tap(() => onSelect && onSelect(m.id))}>
           <ModuleBody m={m} s={s} selected={selectedId === m.id} fill={fill} />
@@ -640,7 +783,7 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
           <Trolley s={s} x={0} z={D - 0.66} />
         </Animated>
       ))}
-      <OrbitControls makeDefault enableDamping minDistance={1.2} maxDistance={40} maxPolarAngle={Math.PI / 2 - 0.02} />
+      <OrbitControls makeDefault enableDamping minDistance={1.2} maxDistance={28} maxPolarAngle={Math.PI / 2 - 0.02} />
       <Capture apiRef={captureRef} box={[Math.min(0, -0.05), 0, 0, fullLen, Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), D]} />
       {!lines && hq && <Post hq={hq} />}
       <Rig inset={inset} insetB={insetB} insetT={insetT} cx={fullLen / 2} cz={cz} len={Math.max(fullLen, 0.66)} view={view} depth={D} H={Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0)} />
@@ -655,9 +798,11 @@ export function ModuleViewer({ m, s, lines = false }) {
   const H = Math.max(def.h * K, 0.9);
   return (
     <Look.Provider value={{ lines }}>
-    <Canvas flat={lines} shadows dpr={[1, 2]} camera={{ position: [W / 2 + 2.2, H * 0.7 + 0.5, 2.8], fov: 30 }}>
+    <Canvas flat={lines} shadows dpr={[1, 2]} camera={{ position: [W / 2 + 2.2, H * 0.7 + 0.5, 2.8], fov: 30 }} onCreated={({ gl }) => { if (!lines) gl.toneMapping = THREE.NeutralToneMapping; }}>
       <Stage len={0} cz={0} wall={false} lines={lines} hq soft={false} />
-      <ContactShadows position={[0, 0.001, 0]} scale={5} blur={2.2} opacity={0.45} far={1.6} color="#0b2a5e" />
+      {lines
+        ? <ContactShadows position={[0, 0.001, 0]} scale={5} blur={2.2} opacity={0.45} far={1.6} color="#0b2a5e" />
+        : <FloorShadows feet={[{ x: 0, z: 0, w: W, d: D, castors: m.type === 'cart' || !!(s.castors || s.placement === 'mobile') }]} />}
       <group position={[-W / 2, 0, -D / 2]}>
         <ModuleBody m={m} s={s} />
       </group>

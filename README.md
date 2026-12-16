@@ -1,8 +1,23 @@
-# Pantry kit builder
+# Pantry kit builder 3
 
-FoodCloud campus pantry kit builder (builder 2, with room plan).
+Version 3 of the FoodCloud campus pantry kit builder. Builder 2 is kept on the `builder-2` branch.
 
-Vite, React 18, three.js 0.170 with React Three Fiber and drei.
+## What changed from builder 2
+
+- The welcome page links back to the readiness assessment, top right.
+- The first question asks whether you are staff or a student. The answer goes on the quote and PDF, and sets which funding routes the quote page shows.
+- The use question offers Pop-up, Permanent and Pick-up. Pick-up is a pantry with no staff, like a parcel locker for food.
+- Pop-up offers Cart, Tent and Food truck. Only the cart has a builder. Permanent, Pick-up, Tent and Food truck say "Coming soon" but aren't greyed out. Tapping one opens a short coming-soon page.
+- The pop-up kit is an aluminium frame with birch ply. There is no material question, and no material choice in the builder.
+- No room view, room plan or + buttons. The PDF shows the cart's footprint in place of a room plan.
+- The 3D view uses the studio rendering from the render test:
+  - a grey dome backdrop
+  - generated birch and OSB textures
+  - studio lighting
+  - painted soft floor shadows
+  - neutral tone mapping, vignette and grain
+  - yellow castors
+- The questions are centred on the screen.
 
 ## Run
 
@@ -13,19 +28,15 @@ Vite, React 18, three.js 0.170 with React Three Fiber and drei.
 
     npm run build
 
-The build is one self-contained file, `dist/index.html` (vite-plugin-singlefile). That file is what gets published to the artifact.
+Builds one self-contained file, `dist/index.html`.
 
-## Files
+## Where to change things
 
-- `src/App.jsx` – questions, layout panels, desktop and phone layouts
-- `src/Scene.jsx` – 3D model, camera, materials
-- `src/RoomPlan.jsx` – 2D room plan
-- `src/model.js` – layout rules, plan geometry, parts and build time
-- `src/data.js` – modules, kits, colours, extras, prices
-- `src/pdf.js` – PDF quote
-- `src/icons.js` – Rob's line icons as SVG
-- `src/mark.js` – FoodCloud mark
-- `src/styles.css`
+- Readiness assessment link: `ASSESSMENT_URL` near the top of `src/App.jsx`.
+- Coming-soon text: `SOON` in `src/App.jsx`.
+- Funding routes: `FUNDS` in `src/App.jsx`.
+- Backdrop colours: `DOME_LO` and `DOME_HI` in `src/Scene.jsx`.
+- Wood textures: `src/textures.js`.
 
 ## Publish
 

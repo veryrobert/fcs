@@ -37,12 +37,22 @@ export const MODULES = {
 // How the pantry is used decides which modules it starts from and can use
 export const USES = [
   { id: 'away', title: 'Pop-up', line: 'Carts and units on castors, set up for each session.', types: ['cart', 'low', 'counter', 'drawer', 'gap'] },
-  { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place, with a fridge if you need one.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'] },
+  { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place, with a fridge if you need one.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'], soon: true },
+  { id: 'pickup', title: 'Pick-up', line: 'A pantry with no staff, where people collect food from lockers, like a parcel locker for food.', types: [], soon: true },
 ];
+
+export const ROLES = [
+  { id: 'student', title: 'Student', line: 'In a society, the students\u2019 union or a group of friends.' },
+  { id: 'staff', title: 'Staff', line: 'Student services, a chaplaincy, sustainability or catering.' },
+];
+
+// The pop-up kit has one material: an aluminium frame with birch ply panels
+export const POPUP_KIT = 'alply';
 
 export const ROOM_DEFAULT = { w: 6000, h: 4000 };
 
 export const KITS = [
+  { id: 'alply', name: 'Aluminium and birch', title: 'Aluminium frame, birch ply', line: 'Square aluminium frame with birch plywood panels', frames: ['Natural', 'White', 'Charcoal'] },
   { id: 'hoop', name: 'Hoop', title: 'Bent aluminium', line: 'Curved tube frame with soft corners', frames: ['Natural', 'White', 'Charcoal'] },
   { id: 'grid', name: 'Grid', title: 'Aluminium frame', line: 'Square 40 × 40 profile, strongest', frames: ['Natural', 'White', 'Charcoal'] },
   { id: 'osb', name: 'OSB', title: 'OSB board', line: 'Slot-together strand board, cheapest', frames: ['Natural', 'White-washed'] },
@@ -50,9 +60,9 @@ export const KITS = [
 ];
 
 export const FRAME_HEX = {
-  Natural: { hoop: '#c9ccd0', grid: '#c9ccd0', osb: '#d8b98a', ply: '#e9d6b4' },
-  White: { hoop: '#f2f2ef', grid: '#f2f2ef' },
-  Charcoal: { hoop: '#3a3d42', grid: '#3a3d42' },
+  Natural: { alply: '#c9ccd0', hoop: '#c9ccd0', grid: '#c9ccd0', osb: '#d8b98a', ply: '#e9d6b4' },
+  White: { alply: '#f2f2ef', hoop: '#f2f2ef', grid: '#f2f2ef' },
+  Charcoal: { alply: '#3a3d42', hoop: '#3a3d42', grid: '#3a3d42' },
   'White-washed': { osb: '#ece4d6', ply: '#f1ebe0' },
 };
 
@@ -74,7 +84,7 @@ export const ACCESSORIES = [
   { id: 'coolbox', name: 'Cool box for chilled stock', unit: 'each', price: 120 },
 ];
 
-const KIT_FACTOR = { hoop: 1, grid: 1.2, osb: 0.6, ply: 0.8 };
+const KIT_FACTOR = { alply: 1.1, hoop: 1, grid: 1.2, osb: 0.6, ply: 0.8 };
 const BASE = { high: 420, low: 320, counter: 280, fridge: 690, drawer: 380, gap: 0, cart: 640 };
 
 export const PRICE = {

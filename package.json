@@ -1,7 +1,7 @@
 {
-  "name": "fcs",
+  "name": "fcs-builder-3",
   "version": "1.0.0",
-  "description": "FoodCloud campus pantry kit builder",
+  "description": "FoodCloud campus pantry kit builder, version 3",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
