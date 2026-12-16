@@ -8,7 +8,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
 <body>
-<div id="root"><div style="font:16px system-ui;padding:40px;color:#555">Loading the pantry kit builder…</div></div>
+<style>
+.boot{position:fixed;inset:0;background:#0b4fae;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:19px/1.5 Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:8vh}
+.boot svg{display:block;width:180px;height:auto}
+.boot-bar{width:180px;height:3px;background:rgba(255,255,255,.25);border-radius:2px;overflow:hidden}
+.boot-bar span{display:block;height:100%;width:40%;background:#fff;animation:boot .9s ease-in-out infinite}
+@keyframes boot{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+</style>
+<div id="root"><div class="boot" role="status"><svg viewBox="0 0 212 58" role="img" aria-label="FoodCloud"><path d="%FC_LOGO_D%" fill="currentColor"/></svg><span>Loading the pantry builder</span><span class="boot-bar"><span></span></span></div></div>
 <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
