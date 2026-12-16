@@ -257,8 +257,12 @@ function Talk({ s, set }) {
         <Logo />
         <span className="step"><button className="link back" onClick={back}><ArrowLeft size={16} /> Back</button></span>
       </div>
-      <motion.div className="fq soon-page" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
-        <span className="soon-illo"><Svg src={it.illo} /></span>
+      <motion.div className="talk-page" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+        <div className="talk-media" aria-label={`Photos of the ${it.title.toLowerCase()}, coming soon`}>
+          <div className="ph ph-main"><span className="soon-illo"><Svg src={it.illo} /></span><span className="ph-cap">Photo coming soon</span></div>
+          <div className="ph-row"><div className="ph" /><div className="ph" /><div className="ph" /></div>
+        </div>
+        <div className="talk-side">
         <p className="eyebrow pink">For event teams</p>
         <h2 className="qt">{it.title}</h2>
         <p className="qh">{it.text} It's rented rather than bought, so there's no kit to build. Tell FoodCloud when and where, and the team will come back to you.</p>
@@ -274,6 +278,7 @@ function Talk({ s, set }) {
           </div>
           {msg && <p className="note" role="status">{msg}</p>}
         </form>
+        </div>
       </motion.div>
     </div>
   );

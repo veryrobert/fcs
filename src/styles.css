@@ -507,3 +507,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .cart-sec { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; font-size: 13px; }
 .cart-sec select { font: inherit; padding: 5px 6px; border: 1px solid #d5dbe5; border-radius: 8px; background: #fff; }
 .cart-chk { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+/* Tent and food truck: photos left, form right */
+.talk-page{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:start;width:100%;max-width:1180px;margin:0 auto;padding:40px max(4vw,22px) 110px}
+.talk-media{position:sticky;top:24px;display:flex;flex-direction:column;gap:12px}
+.ph{background:#E3E8EF;border-radius:16px;aspect-ratio:4/3}
+.ph-main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.ph-main .soon-illo{opacity:.55;margin:0;background:transparent}
+.ph-cap{font-size:13px;color:var(--mute)}
+.ph-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ph-row .ph{border-radius:12px}
+.talk-side .qt{margin-top:0}
+@media(max-width:899px){.talk-page{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:24px}.talk-media{position:static}.ph-row{display:none}.ph-main{aspect-ratio:16/9}}
