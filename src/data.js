@@ -36,14 +36,14 @@ export const MODULES = {
 
 // How the pantry is used decides which modules it starts from and can use
 export const USES = [
-  { id: 'away', title: 'Pop-up', line: 'Carts and units on castors, set up for each session.', types: ['cart', 'low', 'counter', 'drawer', 'gap'] },
-  { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place, with a fridge if you need one.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'], soon: true },
-  { id: 'pickup', title: 'Pick-up', line: 'A pantry with no staff, where people collect food from lockers, like a parcel locker for food.', types: [], soon: true },
+  { id: 'away', title: 'Pop-up', line: 'Carts on castors, set up each session.', types: ['cart', 'low', 'counter', 'drawer', 'gap'] },
+  { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'], soon: true },
+  { id: 'pickup', title: 'Pick-up', line: 'No staff. Food is collected from lockers.', types: [], soon: true },
 ];
 
 export const ROLES = [
-  { id: 'student', title: 'Student', line: 'In a society, the students\u2019 union or a group of friends.' },
-  { id: 'staff', title: 'Staff', line: 'Student services, a chaplaincy, sustainability or catering.' },
+  { id: 'student', title: 'Student', line: 'A student starting a campus pantry.' },
+  { id: 'staff', title: 'Staff', line: 'University staff setting up a pantry.' },
 ];
 
 // The pop-up kit has one material: an aluminium frame with birch ply panels
