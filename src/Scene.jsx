@@ -131,7 +131,7 @@ function Castor({ x, z }) {
 
 function CastorWheel() {
   const { lines } = useContext(Look);
-  return <meshStandardMaterial color={lines ? '#2e3136' : '#e4c31f'} roughness={lines ? 0.8 : 0.55} />;
+  return <meshStandardMaterial color={lines ? '#2e3136' : '#0b4fae'} roughness={lines ? 0.8 : 0.55} />;
 }
 
 function hoopPath(H, Dd, r = 0.09) {
@@ -563,30 +563,6 @@ function CoolBox({ x, y, z, hl, real }) {
   );
 }
 
-// Header board lettering, drawn in the page
-const signTex = {};
-function SignFace({ x, y, z, w, h, hl }) {
-  const { lines } = useContext(Look);
-  const tex = useMemo(() => {
-    if (signTex[hl]) return signTex[hl];
-    const c = document.createElement('canvas'); c.width = 600; c.height = 200;
-    const g = c.getContext('2d');
-    g.fillStyle = hl; g.fillRect(0, 0, 600, 200);
-    g.fillStyle = hl === '#f6c343' ? '#1d2b44' : '#ffffff';
-    g.font = '700 92px system-ui, -apple-system, Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('Pantry', 300, 106);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return (signTex[hl] = t);
-  }, [hl]);
-  if (lines) return null;
-  return (
-    <mesh position={[x, y, z]}>
-      <planeGeometry args={[w - 0.004, h - 0.004]} />
-      <meshStandardMaterial map={tex} roughness={0.6} />
-    </mesh>
-  );
-}
-
 function Cart({ s, m, z = (D - CART.D * K) / 2 }) {
   const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
   const frame = (FRAME_HEX[s.frame] || FRAME_HEX.Natural).alply || FRAME_HEX.Natural.alply;
@@ -714,8 +690,8 @@ function Cart({ s, m, z = (D - CART.D * K) / 2 }) {
         const sx0 = side < 0 ? -0.3 : W, sy = topY - 0.04;
         return (
           <group key={side}>
-            <B x={sx0} y={sy} z={z + 0.12} w={0.3} h={t} d={Dd - 0.24} color={PLY} kind="wood" />
-            {[z + 0.15, z + Dd - 0.162].map((bz) => (
+            <B x={sx0} y={sy} z={z - 0.006} w={0.3} h={t} d={Dd + 0.012} color={PLY} kind="wood" />
+            {[z + 0.06, z + Dd - 0.072].map((bz) => (
               <mesh key={bz} position={[side < 0 ? -0.1 : W + 0.1, sy - 0.095, bz + 0.006]} rotation={[0, 0, side < 0 ? 0.78 : -0.78]} castShadow>
                 <boxGeometry args={[0.012, 0.27, 0.012]} />
                 <meshStandardMaterial color={frame} {...MAT[fk]} />
@@ -732,16 +708,6 @@ function Cart({ s, m, z = (D - CART.D * K) / 2 }) {
             <cylinderGeometry args={[0.0125, 0.0125, W - 0.44, 16]} />
             <meshStandardMaterial color={frame} {...MAT[fk]} />
           </mesh>
-        </group>
-      )}
-      {s.signs && (
-        <group>
-          <mesh position={[W - 0.06, topY + 0.38, z + 0.06]} castShadow>
-            <cylinderGeometry args={[0.0125, 0.0125, 0.76, 16]} />
-            <meshStandardMaterial color={frame} {...MAT[fk]} />
-          </mesh>
-          <B x={W - 0.62} y={topY + 0.54} z={z + 0.076} w={0.6} h={0.2} d={0.012} color={hl} kind="paint" />
-          <SignFace x={W - 0.32} y={topY + 0.64} z={z + 0.0885} w={0.6} h={0.2} hl={hl} />
         </group>
       )}
     </group>
