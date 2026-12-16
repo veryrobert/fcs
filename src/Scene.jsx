@@ -16,7 +16,7 @@ const MAT = {
 };
 import * as THREE from 'three';
 import { woodTextures, woodFor, woodBoxGeometry, TEXM } from './textures.js';
-import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CRATES } from './data.js';
+import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CART, cartSpec, cratesOf } from './data.js';
 
 const K = 0.001;
 const INK = '#1d2b44';
@@ -339,7 +339,7 @@ export function ModuleBody({ m, s, selected, fill }) {
   let body = null;
   if (['high', 'low', 'counter'].includes(m.type)) body = <Bay type={m.type} kit={s.kit} W={W} frame={frame} hl={hl} lights={s.lights} signs={s.signs} preset={m.preset} fk={fk} />;
   else if (m.type === 'fridge') body = <Fridge W={W} />;
-  else if (m.type === 'cart') body = <Trolley s={s} x={0} z={0.02} />;
+  else if (m.type === 'cart') body = <Cart s={s} m={m} />;
   else if (m.type === 'drawer') body = <Drawers W={W} frame={['hoop', 'grid', 'alply'].includes(s.kit) ? frame : '#ecebe7'} hl={hl} n={4} />;
   const f = fill ? { s: fill.s, d: fill.d } : null;
   return (
@@ -431,6 +431,317 @@ function Trolley({ s, x, z }) {
         <group position={[0, 0.125, 0]} scale={[1, 0.86, 1]}>
           <Hoop x={0.0125} H={1.13} Dd={Dd} color={frame} metal={fk === 'metal'} />
           <Hoop x={W - 0.0125} H={1.13} Dd={Dd} color={frame} metal={fk === 'metal'} />
+        </group>
+      )}
+    </group>
+  );
+}
+
+
+// ---------------- Pop-up cart ----------------
+// Pegboard holes: a dark dot texture laid just in front of a birch door
+let pegTex = null;
+function pegDots() {
+  if (pegTex) return pegTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff';
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.beginPath(); g.arc(16 + i * 32, 16 + j * 32, 5.5, 0, Math.PI * 2); g.fill(); }
+  pegTex = new THREE.CanvasTexture(c);
+  pegTex.wrapS = pegTex.wrapT = THREE.RepeatWrapping;
+  return pegTex;
+}
+function Pegboard({ x, y, z, w, h }) {
+  const { lines } = useContext(Look);
+  const tex = useMemo(() => { const t = pegDots().clone(); t.needsUpdate = true; t.repeat.set(w / 0.05, h / 0.05); return t; }, [w, h]);
+  if (lines) return null;
+  return (
+    <mesh position={[x + w / 2, y + h / 2, z]} raycast={() => null}>
+      <planeGeometry args={[w, h]} />
+      <meshBasicMaterial color="#5a4a36" alphaMap={tex} transparent alphaTest={0.4} />
+    </mesh>
+  );
+}
+
+// A finger hole or slot, as a dark inset
+function Hole({ x, y, z, r = 0.014 }) {
+  return (
+    <mesh position={[x, y, z]} rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[r, r, 0.003, 20]} />
+      <meshStandardMaterial color="#3b3328" roughness={0.9} />
+    </mesh>
+  );
+}
+
+const TINS = ['#c8452f', '#e2a23b', '#3f7d4e', '#2f5d8c', '#d9d2c3', '#8a3b5c'];
+const PACKS = ['#f0c75e', '#b85c38', '#efe6d2', '#6a8f3a', '#d86f45'];
+// Food in an open display crate: tins and packets, the way a pantry shows stock
+function Food({ x, y, z, h, seed = 0 }) {
+  const items = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
+    const k = (i * 7 + j * 3 + seed * 5) % 6;
+    const cx = x + 0.07 + i * 0.13, cz = z + 0.08 + j * 0.145;
+    if (k % 3 === 0) {
+      const ph = Math.min(h - 0.02, 0.1);
+      items.push(<B key={`${i}${j}`} x={cx - 0.05} y={y} z={cz - 0.06} w={0.1} h={ph} d={0.11} color={PACKS[(k + i + seed) % PACKS.length]} kind="paint" edges={false} />);
+    } else {
+      const th = Math.min(h - 0.015, 0.105);
+      items.push(
+        <group key={`${i}${j}`}>
+          {[-0.022, 0.022].map((dx, n) => (
+            <mesh key={n} position={[cx + dx, y + th / 2, cz + (n ? 0.03 : -0.03)]} castShadow>
+              <cylinderGeometry args={[0.034, 0.034, th, 18]} />
+              <meshStandardMaterial color={TINS[(k + n + j + seed) % TINS.length]} roughness={0.45} metalness={0.25} />
+            </mesh>
+          ))}
+        </group>,
+      );
+    }
+  }
+  return <group>{items}</group>;
+}
+
+// An open-top food crate, 600 × 400, slid in front to back. Vented crates have slots in the front.
+function FoodCrate({ x, y, z, h, color, role = 'stock', lid, vented, food, seed }) {
+  const fill = useContext(Fill);
+  if (fill) {
+    const key = role === 'display' ? 'd' : 's';
+    if (fill[key] <= 0) return <GhostCrate x={x} y={y} z={z} h={h} />;
+    fill[key] -= 1;
+  }
+  const w = 0.4, d = 0.6, t = 0.007;
+  const zf = z + d - t;
+  const slots = [];
+  if (vented) {
+    const n = 9, sh = h * 0.42, sy = y + h * 0.26, gap = (w - 2 * t) / (n * 2 + 1);
+    for (let i = 0; i <= n; i++) slots.push(<B key={i} x={x + t + i * 2 * gap} y={sy} z={zf} w={gap} h={sh} d={t} color={color} kind="plastic" edges={false} />);
+  }
+  return (
+    <group>
+      <B x={x} y={y} z={z} w={w} h={0.008} d={d} color={color} kind="plastic" />
+      <B x={x} y={y} z={z} w={t} h={h} d={d} color={color} kind="plastic" />
+      <B x={x + w - t} y={y} z={z} w={t} h={h} d={d} color={color} kind="plastic" />
+      <B x={x} y={y} z={z} w={w} h={h} d={t} color={color} kind="plastic" />
+      {vented ? (
+        <group>
+          <B x={x} y={y} z={zf} w={w} h={h * 0.26} d={t} color={color} kind="plastic" />
+          <B x={x} y={y + h * 0.68} z={zf} w={w} h={h * 0.32} d={t} color={color} kind="plastic" />
+          {slots}
+        </group>
+      ) : (
+        <group>
+          <B x={x} y={y} z={zf} w={w} h={h} d={t} color={color} kind="plastic" />
+          <B x={x + w / 2 - 0.06} y={y + h - 0.05} z={zf + t} w={0.12} h={0.025} d={0.002} color="#4a4d52" kind="plastic" edges={false} />
+        </group>
+      )}
+      {lid && <B x={x - 0.004} y={y + h} z={z - 0.004} w={w + 0.008} h={0.012} d={d + 0.008} color={color} kind="plastic" />}
+      {food && !lid && <Food x={x} y={y + 0.008} z={z} h={h} seed={seed} />}
+    </group>
+  );
+}
+
+// A pair of ply runners the crate's rim sits on
+function Runners({ a, sw, y, zb, zf }) {
+  return (
+    <group>
+      <B x={a} y={y} z={zb} w={0.012} h={0.012} d={zf - zb} color={PLY} kind="wood" />
+      <B x={a + sw - 0.012} y={y} z={zb} w={0.012} h={0.012} d={zf - zb} color={PLY} kind="wood" />
+    </group>
+  );
+}
+
+function CoolBox({ x, y, z, hl, real }) {
+  const w = 0.38, h = 0.36, d = 0.52;
+  if (!real) return <GhostCrate x={x - 0.01} y={y} z={z + 0.04} h={h} />;
+  return (
+    <group>
+      <B x={x} y={y} z={z} w={w} h={h - 0.06} d={d} color="#f3f5f7" kind="plastic" />
+      <B x={x - 0.005} y={y + h - 0.06} z={z - 0.005} w={w + 0.01} h={0.06} d={d + 0.01} color={hl} kind="paint" />
+      <B x={x + w / 2 - 0.07} y={y + h - 0.12} z={z + d} w={0.14} h={0.03} d={0.012} color="#3a3c40" kind="coat" edges={false} />
+      <B x={x + w - 0.1} y={y + 0.12} z={z + d} w={0.06} h={0.08} d={0.004} color="#e8eaec" kind="paint" edges={false} />
+    </group>
+  );
+}
+
+// Header board lettering, drawn in the page
+const signTex = {};
+function SignFace({ x, y, z, w, h, hl }) {
+  const { lines } = useContext(Look);
+  const tex = useMemo(() => {
+    if (signTex[hl]) return signTex[hl];
+    const c = document.createElement('canvas'); c.width = 600; c.height = 200;
+    const g = c.getContext('2d');
+    g.fillStyle = hl; g.fillRect(0, 0, 600, 200);
+    g.fillStyle = hl === '#f6c343' ? '#1d2b44' : '#ffffff';
+    g.font = '700 92px system-ui, -apple-system, Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('Pantry', 300, 106);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return (signTex[hl] = t);
+  }, [hl]);
+  if (lines) return null;
+  return (
+    <mesh position={[x, y, z]}>
+      <planeGeometry args={[w - 0.004, h - 0.004]} />
+      <meshStandardMaterial map={tex} roughness={0.6} />
+    </mesh>
+  );
+}
+
+function Cart({ s, m, z = (D - CART.D * K) / 2 }) {
+  const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
+  const frame = (FRAME_HEX[s.frame] || FRAME_HEX.Natural).alply || FRAME_HEX.Natural.alply;
+  const fk = s.frame === 'Natural' ? 'metal' : 'coat';
+  const spec = cartSpec(m, s.fridge);
+  const W = CART.W * K, Dd = CART.D * K, p = 0.03, t = 0.018;
+  const y0 = 0.125, topY = CART.top * K, yT = topY - t;
+  const sw = (W - 4 * p) / 3;
+  const sx = (i) => p + i * (sw + p);
+  const yb = y0 + p, yt = yT - p, ih = yt - yb;
+  const zb = z + p, zf = z + Dd - p, zF = z + Dd; // inner back, inner front, frame face
+  const F = (props) => <B color={frame} kind={fk} {...props} />;
+  const cool = (s.accessories.coolbox || 0) > 0;
+  const totes = (s.accessories.totes || 0) > 0;
+  const posts = [0, sx(1) - p, sx(2) - p, W - p];
+
+  const section = (type, i) => {
+    const a = sx(i);
+    const cx = a + (sw - 0.4) / 2;
+    const cz = zf - 0.6;
+    switch (type) {
+      case 'crates': {
+        const y1 = yb + 0.29, y2 = yb + 0.465;
+        return (
+          <group key={i}>
+            <FoodCrate x={cx} y={yb + 0.004} z={cz} h={0.24} color={CRATE} lid role="stock" />
+            <Runners a={a} sw={sw} y={y1 - 0.012} zb={zb} zf={zf} />
+            <FoodCrate x={cx} y={y1} z={cz + 0.02} h={0.13} color={hl} vented food role="display" seed={i * 2} />
+            <Runners a={a} sw={sw} y={y2 - 0.012} zb={zb} zf={zf} />
+            <FoodCrate x={cx} y={y2} z={cz + 0.11} h={0.13} color={hl} vented food role="display" seed={i * 2 + 1} />
+          </group>
+        );
+      }
+      case 'store': {
+        const y1 = yb + 0.33;
+        return (
+          <group key={i}>
+            <FoodCrate x={cx} y={yb + 0.004} z={cz} h={0.24} color={CRATE} lid role="stock" />
+            <Runners a={a} sw={sw} y={y1 - 0.012} zb={zb} zf={zf} />
+            <FoodCrate x={cx} y={y1} z={cz} h={0.24} color={CRATE} lid role="stock" />
+            {/* locking pegboard door on a top and bottom track */}
+            <F x={a} y={yt - 0.012} z={zF - 0.03} w={sw} h={0.012} d={0.03} />
+            <F x={a} y={yb} z={zF - 0.03} w={sw} h={0.008} d={0.03} />
+            <B x={a + 0.004} y={yb + 0.008} z={zF - 0.022} w={sw - 0.008} h={ih - 0.022} d={t} color={PLY} kind="wood" />
+            <Pegboard x={a + 0.03} y={yb + 0.05} z={zF - 0.0035} w={sw - 0.06} h={ih - 0.12} />
+            <B x={a + sw - 0.035} y={yb + ih / 2 - 0.08} z={zF - 0.005} w={0.012} h={0.16} d={0.003} color="#3b3328" kind="paint" edges={false} />
+            <mesh position={[a + sw - 0.03, yt - 0.06, zF - 0.002]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.011, 0.011, 0.008, 20]} />
+              <meshStandardMaterial color="#b9bcc0" {...MAT.metal} />
+            </mesh>
+          </group>
+        );
+      }
+      case 'cubby': {
+        const dh = 0.3;
+        return (
+          <group key={i}>
+            <B x={a + 0.004} y={yb + 0.004} z={zF - 0.022} w={sw - 0.008} h={dh - 0.008} d={t} color={PLY} kind="wood" />
+            <Hole x={a + sw / 2} y={yb + dh - 0.05} z={zF - 0.0035} />
+            <B x={a} y={yb + dh} z={zb} w={sw} h={t} d={zf - zb + p - 0.004} color={PLY} kind="wood" />
+            {totes && [0, 1, 2, 3].map((n) => (
+              <group key={n}>
+                <B x={a + 0.06} y={yb + dh + t + n * 0.018} z={zf - 0.36} w={sw - 0.12} h={0.016} d={0.3} color="#ece4d2" kind="paint" edges={false} />
+                {n === 3 && <B x={a + sw / 2 - 0.05} y={yb + dh + t + 4 * 0.018} z={zf - 0.25} w={0.1} h={0.002} d={0.1} color={hl} kind="paint" edges={false} />}
+              </group>
+            ))}
+          </group>
+        );
+      }
+      case 'chilled': {
+        const out = 0.14;
+        return (
+          <group key={i}>
+            <B x={a + 0.01} y={yb + 0.03} z={zb + out} w={sw - 0.02} h={t} d={zf - zb + 0.01} color={PLY} kind="wood" />
+            <F x={a} y={yb + 0.02} z={zb} w={0.012} h={0.01} d={zf - zb} />
+            <F x={a + sw - 0.012} y={yb + 0.02} z={zb} w={0.012} h={0.01} d={zf - zb} />
+            <CoolBox x={a + (sw - 0.38) / 2} y={yb + 0.03 + t} z={zb + out + 0.05} hl={hl} real={cool} />
+          </group>
+        );
+      }
+      case 'drawers': {
+        const dh = ih / 3;
+        return (
+          <group key={i}>
+            {[0, 1, 2].map((n) => (
+              <group key={n}>
+                <B x={a + 0.004} y={yb + n * dh + 0.004} z={zF - 0.022} w={sw - 0.008} h={dh - 0.008} d={t} color={PLY} kind="wood" />
+                <Hole x={a + sw / 2} y={yb + n * dh + dh - 0.05} z={zF - 0.0035} />
+              </group>
+            ))}
+          </group>
+        );
+      }
+      default: return null;
+    }
+  };
+
+  return (
+    <group>
+      {[[0.08, z + 0.09], [W - 0.08, z + 0.09], [0.08, z + Dd - 0.09], [W - 0.08, z + Dd - 0.09]].map(([cx, cz], i) => <Castor key={i} x={cx} z={cz} />)}
+      {/* aluminium frame: posts at the corners and between sections, rails top and bottom */}
+      {posts.map((x) => [z, z + Dd - p].map((pz) => <F key={`${x}-${pz}`} x={x} y={y0} z={pz} w={p} h={yT - y0} d={p} />))}
+      {[y0, yT - p].map((y) => (
+        <group key={y}>
+          <F x={p} y={y} z={z} w={W - 2 * p} h={p} d={p} />
+          <F x={p} y={y} z={z + Dd - p} w={W - 2 * p} h={p} d={p} />
+          <F x={0} y={y} z={z + p} w={p} h={p} d={Dd - 2 * p} />
+          <F x={W - p} y={y} z={z + p} w={p} h={p} d={Dd - 2 * p} />
+        </group>
+      ))}
+      {/* birch ply: deck, ends, back, dividers and worktop */}
+      <B x={p} y={yb - t} z={zb} w={W - 2 * p} h={t} d={zf - zb} color={PLY} kind="wood" />
+      <B x={p / 2 - t / 2} y={yb} z={zb} w={t} h={ih} d={zf - zb} color={PLY} kind="wood" />
+      <B x={W - p / 2 - t / 2} y={yb} z={zb} w={t} h={ih} d={zf - zb} color={PLY} kind="wood" />
+      <B x={p} y={yb} z={z + p / 2 - t / 2} w={W - 2 * p} h={ih} d={t} color={PLY} kind="wood" />
+      {[1, 2].map((i) => <B key={i} x={sx(i) - p / 2 - t / 2} y={yb} z={zb} w={t} h={ih} d={zf - zb} color={PLY} kind="wood" />)}
+      <B x={-0.006} y={yT} z={z - 0.006} w={W + 0.012} h={t} d={Dd + 0.012} color={PLY} kind="wood" />
+      <B x={-0.006} y={topY} z={z - 0.006} w={W + 0.012} h={0.016} d={0.012} color={PLY} kind="wood" />
+      <B x={-0.006} y={topY} z={z + 0.006} w={0.012} h={0.016} d={Dd - 0.006} color={PLY} kind="wood" />
+      <B x={W - 0.006} y={topY} z={z + 0.006} w={0.012} h={0.016} d={Dd - 0.006} color={PLY} kind="wood" />
+      {/* highlight strip along the front top rail */}
+      <B x={p + 0.02} y={yT - p + 0.006} z={zF} w={W - 2 * p - 0.04} h={p - 0.012} d={0.003} color={hl} kind="paint" edges={false} />
+      {spec.sections.map(section)}
+      {spec.shelves && [-1, 1].map((side) => {
+        const sx0 = side < 0 ? -0.3 : W, sy = topY - 0.04;
+        return (
+          <group key={side}>
+            <B x={sx0} y={sy} z={z + 0.12} w={0.3} h={t} d={Dd - 0.24} color={PLY} kind="wood" />
+            {[z + 0.15, z + Dd - 0.162].map((bz) => (
+              <mesh key={bz} position={[side < 0 ? -0.1 : W + 0.1, sy - 0.095, bz + 0.006]} rotation={[0, 0, side < 0 ? 0.78 : -0.78]} castShadow>
+                <boxGeometry args={[0.012, 0.27, 0.012]} />
+                <meshStandardMaterial color={frame} {...MAT[fk]} />
+              </mesh>
+            ))}
+            {totes && side > 0 && [0, 1, 2].map((n) => <B key={n} x={W + 0.05} y={sy + t + n * 0.016} z={z + 0.18} w={0.22} h={0.014} d={0.3} color="#ece4d2" kind="paint" edges={false} />)}
+          </group>
+        );
+      })}
+      {spec.handle && (
+        <group>
+          {[0.25, W - 0.25].map((hx) => <F key={hx} x={hx - 0.012} y={topY - 0.12} z={z - 0.06} w={0.024} h={0.024} d={0.06} />)}
+          <mesh position={[W / 2, topY - 0.108, z - 0.07]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.0125, 0.0125, W - 0.44, 16]} />
+            <meshStandardMaterial color={frame} {...MAT[fk]} />
+          </mesh>
+        </group>
+      )}
+      {s.signs && (
+        <group>
+          <mesh position={[W - 0.06, topY + 0.38, z + 0.06]} castShadow>
+            <cylinderGeometry args={[0.0125, 0.0125, 0.76, 16]} />
+            <meshStandardMaterial color={frame} {...MAT[fk]} />
+          </mesh>
+          <B x={W - 0.62} y={topY + 0.54} z={z + 0.076} w={0.6} h={0.2} d={0.012} color={hl} kind="paint" />
+          <SignFace x={W - 0.32} y={topY + 0.64} z={z + 0.0885} w={0.6} h={0.2} hl={hl} />
         </group>
       )}
     </group>
@@ -761,7 +1072,7 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
   let x = 0;
   let gs = 3 * (s.accessories.crateGrey || 0), ds = 3 * (s.accessories.crateDisplay || 0);
   const placed = s.modules.map((m) => {
-    const [cs, cd] = CRATES[m.type];
+    const [cs, cd] = cratesOf(m, s.fridge);
     const fill = { s: Math.min(gs, cs), d: m.preset === 'open' ? 0 : Math.min(ds, cd) };
     gs -= fill.s; ds -= fill.d;
     const p = { m, x, fill }; x += MODULES[m.type].cells * CELL * K; return p;

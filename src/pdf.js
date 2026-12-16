@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { CELL, DEPTH, MODULES, KITS, HIGHLIGHTS, USES, ROLES } from './data.js';
+import { CELL, DEPTH, MODULES, KITS, HIGHLIGHTS, USES, ROLES, CART } from './data.js';
 import { summarise, partsFor, euro, euroExact, fmtM, buildTime, planRects, runBox, modW } from './model.js';
 
 const W = 297, H = 167;
@@ -91,7 +91,7 @@ export function buildQuote(s, snapshot) {
   if (s.use === 'away') {
     // pop-up: the footprint only, no room
     const px = 178, py = 50;
-    const fp = s.modules.filter((m) => m.type !== 'gap').map((m) => ({ w: modW(m.type), d: m.type === 'cart' ? 660 : DEPTH }));
+    const fp = s.modules.filter((m) => m.type !== 'gap').map((m) => ({ w: modW(m.type), d: m.type === 'cart' ? CART.D : DEPTH }));
     const tw = fp.reduce((t, f) => t + f.w, 0), td = Math.max(...fp.map((f) => f.d), 1);
     const ps = sc; // same scale as the front drawing
     doc.setFontSize(8); doc.setTextColor(110); doc.text('Plan', px, 40);
@@ -140,7 +140,7 @@ export function buildQuote(s, snapshot) {
   let col = 0;
   for (const t of types) {
     const n = s.modules.filter((m) => m.type === t).length * runs;
-    const parts = partsFor(t, s.kit);
+    const parts = partsFor(t, s.kit, s.modules.find((m) => m.type === t), s.fridge);
     const blockH = 8 + parts.length * 5;
     if (y + blockH > H - 16) { col += 1; y = 40; }
     const cx = 14 + col * 92;

@@ -501,3 +501,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .funds > .small{margin:10px 0 0}
 /* no widows in question hints or option lines */
 .qh,.choice-l,.choice-s{text-wrap:balance}
+
+/* Cart sections in the module menu */
+.cart-opts { display: grid; gap: 6px; margin: 8px 0; }
+.cart-sec { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.cart-sec select { font: inherit; padding: 5px 6px; border: 1px solid #d5dbe5; border-radius: 8px; background: #fff; }
+.cart-chk { display: flex; align-items: center; gap: 8px; font-size: 13px; }

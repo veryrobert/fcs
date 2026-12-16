@@ -24,6 +24,24 @@ export const PLACEMENTS = [
   { id: 'mobile', name: 'Moving around', line: 'On castors, rolls between rooms.' },
 ];
 
+// The pop-up cart: an aluminium frame with birch ply, split into three sections a crate wide.
+// Crates (600 × 400) slide in front to back on ply runners, like drawers.
+export const CART = { W: 1400, D: 680, top: 890 }; // mm; top is the worktop height on castors
+export const CART_SECTIONS = {
+  crates: { name: 'Crate drawers', line: 'Two shallow display crates over a deep stock crate, on runners', crates: [1, 2] },
+  store: { name: 'Lockable store', line: 'Two deep stock crates behind a locking pegboard door', crates: [2, 0] },
+  cubby: { name: 'Cubby and drawer', line: 'Open cubby for bags and leaflets, deep drawer below', crates: [0, 0] },
+  chilled: { name: 'Chilled', line: 'Cool box on a pull-out shelf, for 0 to 5 °C stock', crates: [0, 0], needs: 'fridge' },
+  drawers: { name: 'Drawers', line: 'Three drawers for labels, the log book and spares', crates: [0, 0] },
+};
+export const cartDefault = (fridge) => (fridge ? ['crates', 'store', 'chilled'] : ['cubby', 'crates', 'store']);
+// A cart module's sections and add-ons, with defaults for carts made before these existed
+export function cartSpec(m, fridge) {
+  let sections = m.sections || cartDefault(fridge);
+  if (!fridge) sections = sections.map((x) => (x === 'chilled' ? 'store' : x));
+  return { sections, shelves: m.shelves ?? true, handle: m.handle ?? true };
+}
+
 export const MODULES = {
   high: { name: 'High bay', cells: 2, h: 1800, line: 'Stock, crate rails, open shelf, angled tray' },
   low: { name: 'Low bay', cells: 2, h: 1200, line: 'Display within seated reach' },
@@ -31,7 +49,7 @@ export const MODULES = {
   fridge: { name: 'Fridge bay', cells: 1, h: 900, line: 'Plug-in fridge, needs a socket with RCD' },
   drawer: { name: 'Drawer tower', cells: 1, h: 1200, line: 'Steel drawers, one crate each' },
   gap: { name: 'Gap', cells: 1, h: 0, line: 'Space for a bin, a door or a chair' },
-  cart: { name: 'Cart', cells: 905 / 660, h: 940, d: 660, line: 'Six crates on castors, lid with padlock' },
+  cart: { name: 'Cart', cells: CART.W / 660, h: 765, d: CART.D, line: 'Crate drawers, a lockable store and a flat worktop, on castors' },
 };
 
 // How the pantry is used decides which modules it starts from and can use
@@ -86,6 +104,8 @@ export const ACCESSORIES = [
 
 const KIT_FACTOR = { alply: 1.1, hoop: 1, grid: 1.2, osb: 0.6, ply: 0.8 };
 const BASE = { high: 420, low: 320, counter: 280, fridge: 690, drawer: 380, gap: 0, cart: 640 };
+// Cart add-ons, per cart
+export const CART_ADDONS = { shelves: 70, handle: 35 };
 
 export const PRICE = {
   module: (type, kit) => (type === 'fridge' ? BASE.fridge : Math.round(BASE[type] * (KIT_FACTOR[kit] ?? 1))),
@@ -106,3 +126,9 @@ export const CRATES = {
   gap: [0, 0],
   cart: [6, 0],
 };
+
+// Crates (stock, display) held by one module, following the cart's sections
+export function cratesOf(m, fridge) {
+  if (m.type !== 'cart') return CRATES[m.type];
+  return cartSpec(m, fridge).sections.reduce(([a, b], x) => [a + CART_SECTIONS[x].crates[0], b + CART_SECTIONS[x].crates[1]], [0, 0]);
+}

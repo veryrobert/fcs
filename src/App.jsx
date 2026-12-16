@@ -17,7 +17,7 @@ const USE_ILLO = { away: TENT, standing: SHOP, pickup: LOCKER };
 const ROLE_ILLO = { student: CONVERSATION, staff: CHECKLIST };
 // Link back to the readiness assessment this builder follows on from
 const ASSESSMENT_URL = 'https://claude.ai/artifact/MayVVb64zqsFRpBXiHM95f';
-import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT } from './data.js';
+import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, CART, CART_SECTIONS, CART_ADDONS, cartSpec } from './data.js';
 import { fillLayout, presetCells, cellsUsed, summarise, newId, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
 import { buildQuote } from './pdf.js';
@@ -33,7 +33,7 @@ const KIT_ICON = { hoop: Spline, grid: Grid3x3, osb: Layers, ply: Trees };
 const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge: Refrigerator, drawer: Archive, gap: Square, cart: ShoppingCart };
 const USE_ICON = { away: Tent, standing: Warehouse, pickup: Package };
 const POPUPS = [
-  { id: 'cart', title: 'Cart', line: 'Six crates on castors, with a locking lid.', icon: ShoppingCart, illo: TROLLEY },
+  { id: 'cart', title: 'Cart', line: 'Crate drawers, a lockable store and a worktop, on castors.', icon: ShoppingCart, illo: TROLLEY },
   { id: 'tent', title: 'Tent', line: 'A stall for outdoor sessions and events.', icon: Tent, talk: true, illo: TENT },
   { id: 'truck', title: 'Food truck', line: 'A van fitted out to visit campuses.', icon: Truck, talk: true, illo: FOODTRUCK },
 ];
@@ -324,13 +324,34 @@ function ModuleMenu({ s, set, m, close, view, remove }) {
         <div className="seg sm">
           {[['display', 'Crates on tray'], ['open', 'Open tray']].map(([id, l]) => <button key={id} className={m.preset === id ? 'on' : ''} onClick={() => patch({ preset: id })}>{l}</button>)}
         </div>
-      ) : <p className="menu-note">{sp.allowed.some((t) => !canBe(t)) ? 'Wider modules don’t fit the room here. Move or turn the pantry on the room plan.' : 'No tray options for this module.'}</p>}
+      ) : m.type === 'cart' ? <CartOptions s={s} m={m} patch={patch} /> : <p className="menu-note">{sp.allowed.some((t) => !canBe(t)) ? 'Wider modules don’t fit the room here. Move or turn the pantry on the room plan.' : 'No tray options for this module.'}</p>}
       <div className="menu-actions">
         <button className="ic" onClick={() => move(-1)} disabled={idx === 0} aria-label="Move left" title="Move left"><ArrowLeft size={18} /></button>
         <button className="ic" onClick={() => move(1)} disabled={idx === s.modules.length - 1} aria-label="Move right" title="Move right"><ArrowRight size={18} /></button>
         <button className="ic" onClick={view} aria-label="View on its own" title="View on its own"><Maximize2 size={18} /></button>
         <button className="ic danger" onClick={() => { remove(m.id); close(); }} aria-label="Remove" title="Remove"><Trash2 size={18} /></button>
       </div>
+    </div>
+  );
+}
+
+// The cart's three sections, left to right, and its add-ons
+function CartOptions({ s, m, patch }) {
+  const c = cartSpec(m, s.fridge);
+  const types = Object.entries(CART_SECTIONS).filter(([, d]) => d.needs !== 'fridge' || s.fridge);
+  const setSec = (i, v) => patch({ sections: c.sections.map((x, j) => (j === i ? v : x)) });
+  return (
+    <div className="cart-opts">
+      {['Left', 'Middle', 'Right'].map((l, i) => (
+        <label key={l} className="cart-sec">
+          <span>{l}</span>
+          <select value={c.sections[i]} onChange={(e) => setSec(i, e.target.value)}>
+            {types.map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}
+          </select>
+        </label>
+      ))}
+      <label className="cart-chk"><input type="checkbox" checked={c.shelves} onChange={(e) => patch({ shelves: e.target.checked })} /> Fold-out side shelves · {euroExact(CART_ADDONS.shelves)}</label>
+      <label className="cart-chk"><input type="checkbox" checked={c.handle} onChange={(e) => patch({ handle: e.target.checked })} /> Push handle · {euroExact(CART_ADDONS.handle)}</label>
     </div>
   );
 }
@@ -878,8 +899,8 @@ export default function App() {
               <div className="modal-info">
                 <button className="ic x" onClick={() => setViewer(null)} aria-label="Close"><X size={18} /></button>
                 <h2>{MODULES[viewer.type].name}</h2>
-                <p className="muted">{`${(modW(viewer.type) / 1000).toFixed(2)} m wide`}{MODULES[viewer.type].h ? `, ${(MODULES[viewer.type].h / 1000).toFixed(1)} m high` : ''}</p>
-                <ul className="plist">{partsFor(viewer.type, s.kit).map(([n, q]) => <li key={n}><span>{n}</span><span>{q}</span></li>)}</ul>
+                <p className="muted">{`${(modW(viewer.type) / 1000).toFixed(2)} m wide`}{viewer.type === 'cart' ? `, ${(CART.top / 1000).toFixed(2)} m to the worktop` : MODULES[viewer.type].h ? `, ${(MODULES[viewer.type].h / 1000).toFixed(1)} m high` : ''}</p>
+                <ul className="plist">{partsFor(viewer.type, s.kit, viewer, s.fridge).map(([n, q]) => <li key={n}><span>{n}</span><span>{q}</span></li>)}</ul>
               </div>
             </motion.div>
           </motion.div>
