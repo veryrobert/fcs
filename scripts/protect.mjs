@@ -10,6 +10,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { webcrypto as crypto } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
+// FoodCloud mark, shared with the app (src/mark.js).
+const MARK_D = readFileSync(new URL('../src/mark.js', import.meta.url), 'utf8').match(/'([^']+)'/)[1];
 
 const file = process.argv[2] || 'dist/index.html';
 const password = process.env.SITE_PASSWORD;
@@ -49,12 +51,15 @@ input[type=password]:focus{outline:2px solid var(--blue);outline-offset:1px;bord
 .rem input{width:18px;height:18px;accent-color:var(--blue);margin:0}
 button{width:100%;font:inherit;font-weight:500;padding:12px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer}
 button:disabled{opacity:.7;cursor:progress}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;color:var(--blue);letter-spacing:-.01em;margin:0 0 20px}
+.logo svg{display:block}
 .err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:0}
 .err:empty{display:none}
 </style>
 </head>
 <body>
 <form id="f" autocomplete="on">
+<div class="logo"><svg width="27" height="24" viewBox="0 0 64 58" aria-hidden="true"><path d="${MARK_D}" fill="currentColor"/></svg>FoodCloud</div>
 <h1>Pantry kit builder</h1>
 <p>Enter the password to open it.</p>
 <input type="text" name="username" value="foodcloud.store" autocomplete="username" hidden>
