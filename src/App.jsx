@@ -60,6 +60,16 @@ const START = {
 };
 const Q_COUNT = 4;
 
+// Keep the user's place across a refresh
+const SAVE_KEY = 'fcs-builder-v1';
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (saved && typeof saved === 'object') return { ...START, ...saved };
+  } catch {}
+  return START;
+}
+
 // Everything the tool works out from the plan rather than asks
 function derive(s) {
   if (!s.room) return { ...s, placement: s.use === 'away' ? 'mobile' : 'wall' };
@@ -664,7 +674,8 @@ function Toast({ t, close }) {
 /* ---------------- App ---------------- */
 
 export default function App() {
-  const [raw, setS] = useState(START);
+  const [raw, setS] = useState(loadState);
+  useEffect(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(raw)); } catch {} }, [raw]);
   const s = useMemo(() => derive(raw), [raw]);
   const set = useCallback((patch) => setS((p) => ({ ...p, ...patch })), []);
   const [selectedId, select] = useState(null);
