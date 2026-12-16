@@ -29,6 +29,6 @@ The build is one self-contained file, `dist/index.html` (vite-plugin-singlefile)
 
 ## Publish
 
-Every push to `main` builds the site, encrypts it with the `SITE_PASSWORD` repo secret (staticrypt), and publishes it to GitHub Pages at https://foodcloud.store. The build fails rather than publishing without a password.
+Every push to `main` builds the site, encrypts it with the `SITE_PASSWORD` repo secret (`scripts/protect.mjs`: AES-GCM, PBKDF2 key), and publishes it to GitHub Pages at https://foodcloud.store. The build fails rather than publishing without a password.
 
-To change the password: `gh secret set SITE_PASSWORD -R veryrobert/fcs`, then re-run the deploy. People who ticked "Remember me" stay signed in for 30 days unless the salt in `.staticrypt.json` changes too.
+To change the password: `gh secret set SITE_PASSWORD -R veryrobert/fcs`, then re-run the deploy. "Remember me" lasts 30 days, and each deploy asks for the password again.
