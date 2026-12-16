@@ -486,6 +486,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .soon-illo{display:grid;place-items:center;width:132px;height:112px;border-radius:16px;background:#f1f5fb;margin-bottom:22px}
 .soon-illo .svgi{width:96px;height:80px}
 .soon-page .qh{margin-bottom:12px}
+.talk-form{width:100%;margin-top:6px}
 .soon-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 /* fixed pop-up kit */
 .kit-fixed{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--white);box-shadow:inset 0 0 0 1.5px var(--line)}
