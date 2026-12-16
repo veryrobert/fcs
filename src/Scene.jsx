@@ -530,17 +530,25 @@ function Rig({ cx, cz, len, view, depth, H, inset = 0, insetB = 0, insetT = 0 })
 
 // Studio backdrop: a dome with a flat floor and a wide cove, so the camera can go all the way round
 const DOME_LO = '#eef0f2', DOME_HI = '#d3d8de';
+// the floor round the kit is a touch darker than the backdrop, so the units read as standing on something
+const FLOOR = '#e1e5ea';
 function domeGeometry() {
   const R = 40, cove = 8, floorR = R - cove;
   const prof = [];
-  for (let r = 0; r < floorR; r += 1) prof.push(new THREE.Vector2(r, 0));
+  for (let r = 0; r < floorR; r += r < 16 ? 0.5 : 1) prof.push(new THREE.Vector2(r, 0));
   for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI / 2; prof.push(new THREE.Vector2(floorR + Math.sin(a) * cove, cove - Math.cos(a) * cove)); }
   for (let i = 1; i <= 24; i++) { const a = (i / 24) * Math.PI / 2; prof.push(new THREE.Vector2(R * Math.cos(a) + 0.0001, cove + R * Math.sin(a))); }
   const g = new THREE.LatheGeometry(prof, 96);
-  const lo = new THREE.Color(DOME_LO), hi = new THREE.Color(DOME_HI), c = new THREE.Color();
+  const lo = new THREE.Color(DOME_LO), hi = new THREE.Color(DOME_HI), fl = new THREE.Color(FLOOR), c = new THREE.Color();
   const pos = g.attributes.position; const col = [];
-  // the gradient starts above eye level, so no line shows where the floor meets the curve
-  for (let i = 0; i < pos.count; i++) { c.copy(lo).lerp(hi, THREE.MathUtils.smoothstep(pos.getY(i), 1.4, 16)); col.push(c.r, c.g, c.b); }
+  // the gradient starts above eye level, so no line shows where the floor meets the curve.
+  // On the floor, the darker tone fades out with distance, so the far floor blends into the backdrop.
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), r = Math.hypot(pos.getX(i), pos.getZ(i));
+    c.copy(fl).lerp(lo, THREE.MathUtils.smoothstep(r, 1.5, 12));
+    c.lerp(hi, THREE.MathUtils.smoothstep(y, 1.4, 16));
+    col.push(c.r, c.g, c.b);
+  }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
@@ -566,7 +574,12 @@ function blobTexture() {
   const d = dot.getContext('2d'); const r = d.createRadialGradient(64, 64, 0, 64, 64, 64);
   r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(0.35, 'rgba(0,0,0,0.35)'); r.addColorStop(1, 'rgba(0,0,0,0)');
   d.fillStyle = r; d.fillRect(0, 0, 128, 128);
-  blobTex = { rect: new THREE.CanvasTexture(c), dot: new THREE.CanvasTexture(dot) };
+  // a tighter, darker dot for where each wheel meets the floor
+  const con = document.createElement('canvas'); con.width = con.height = 64;
+  const k = con.getContext('2d'); const q = k.createRadialGradient(32, 32, 0, 32, 32, 32);
+  q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.3, 'rgba(0,0,0,0.85)'); q.addColorStop(0.7, 'rgba(0,0,0,0.25)'); q.addColorStop(1, 'rgba(0,0,0,0)');
+  k.fillStyle = q; k.fillRect(0, 0, 64, 64);
+  blobTex = { rect: new THREE.CanvasTexture(c), dot: new THREE.CanvasTexture(dot), contact: new THREE.CanvasTexture(con) };
   return blobTex;
 }
 function Blob({ x, z, w, d, opacity, tex }) {
@@ -577,7 +590,9 @@ function Blob({ x, z, w, d, opacity, tex }) {
     </mesh>
   );
 }
-// feet: [{ x, z, w, d, castors }] in world metres, x and z at the footprint's centre
+// castor centres, in from the footprint's edges: the cart's trolley sits 2 cm in from the 70 cm module depth
+const CASTOR_INSET = (m) => (m.type === 'cart' ? { cx: 0.08, cz: 0.1 } : { cx: 0.06, cz: 0.08 });
+// feet: [{ x, z, w, d, castors, cx, cz }] in world metres, x and z at the footprint's centre
 function FloorShadows({ feet }) {
   const t = blobTexture();
   return (
@@ -586,9 +601,18 @@ function FloorShadows({ feet }) {
         <group key={i}>
           <Blob x={f.x} z={f.z + 0.06} w={f.w * 1.9} d={f.d * 1.9} opacity={0.42} tex={t.rect} />
           <Blob x={f.x} z={f.z + 0.02} w={f.w * 1.35} d={f.d * 1.35} opacity={0.32} tex={t.rect} />
-          {f.castors && [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], j) => (
-            <Blob key={j} x={f.x + sx * (f.w / 2 - 0.07)} z={f.z + sz * (f.d / 2 - 0.08)} w={0.16} d={0.16} opacity={0.5} tex={t.dot} />
-          ))}
+          {/* the darker floor right under the unit */}
+          <Blob x={f.x} z={f.z} w={f.w * 1.08} d={f.d * 1.08} opacity={0.4} tex={t.rect} />
+          {f.castors && [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], j) => {
+            const cx = f.x + sx * (f.w / 2 - (f.cx ?? 0.07)), cz = f.z + sz * (f.d / 2 - (f.cz ?? 0.08));
+            return (
+              <group key={j}>
+                <Blob x={cx} z={cz} w={0.16} d={0.16} opacity={0.5} tex={t.dot} />
+                {/* where the wheel touches the floor */}
+                <Blob x={cx} z={cz} w={0.1} d={0.15} opacity={0.75} tex={t.contact} />
+              </group>
+            );
+          })}
         </group>
       ))}
     </group>
@@ -603,6 +627,12 @@ function Stage({ len, cz, wall, lines, hq, shadows = true, soft = true }) {
       <>
         <color attach="background" args={['#dfe3e8']} />
         <Dome x={len / 2} z={cz} />
+        {shadows && (
+          <mesh rotation-x={-Math.PI / 2} position={[len / 2, 0.001, cz]} receiveShadow raycast={() => null}>
+            <planeGeometry args={[span + 4, span + 4]} />
+            <shadowMaterial transparent opacity={0.16} color="#1f2630" />
+          </mesh>
+        )}
         <hemisphereLight args={['#fbfcfe', '#d6dbe1', 0.55]} />
         <primitive object={tgt} position={[len / 2, 0, cz]} />
         <directionalLight position={[len / 2 + 1.5, 5, cz + 4]} target={tgt} intensity={0.8} color="#fffaf3" castShadow={shadows}
@@ -750,8 +780,8 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
       <ToneMap lines={lines} />
       <Stage len={len} cz={cz} wall={wall} lines={lines} hq={hq} shadows={view !== 'plan' && !lines} />
       {view !== 'plan' && !lines && <FloorShadows feet={[
-        ...placed.filter(({ m }) => m.type !== 'gap').map(({ m, x }) => { const W = MODULES[m.type].cells * CELL * K; return { x: x + W / 2, z: cz, w: W, d: D, castors: m.type === 'cart' || !!(s.castors || s.placement === 'mobile') }; }),
-        ...Array.from({ length: trolleys }, (_, i) => ({ x: len + 0.45 + i * 1.05 + 0.4525, z: D - 0.66 + 0.33, w: 0.905, d: 0.66, castors: true })),
+        ...placed.filter(({ m }) => m.type !== 'gap').map(({ m, x }) => { const W = MODULES[m.type].cells * CELL * K; return { x: x + W / 2, z: cz, w: W, d: D, castors: m.type === 'cart' || !!(s.castors || s.placement === 'mobile'), ...CASTOR_INSET(m) }; }),
+        ...Array.from({ length: trolleys }, (_, i) => ({ x: len + 0.45 + i * 1.05 + 0.4525, z: D - 0.66 + 0.33, w: 0.905, d: 0.66, castors: true, cx: 0.08, cz: 0.08 })),
       ]} />}
       {view !== 'plan' && lines && <ContactShadows key={`cs-${s.modules.map((m) => m.type).join('')}-${s.placement}`} position={[len / 2, 0.001, cz]} scale={Math.max(6, len + 4)} blur={2.2} opacity={lines ? 0.3 : 0.45} far={1.6} resolution={1024} color="#0b2a5e" />}
       {placed.map(({ m, x, fill }, i) => (
@@ -802,7 +832,7 @@ export function ModuleViewer({ m, s, lines = false }) {
       <Stage len={0} cz={0} wall={false} lines={lines} hq soft={false} />
       {lines
         ? <ContactShadows position={[0, 0.001, 0]} scale={5} blur={2.2} opacity={0.45} far={1.6} color="#0b2a5e" />
-        : <FloorShadows feet={[{ x: 0, z: 0, w: W, d: D, castors: m.type === 'cart' || !!(s.castors || s.placement === 'mobile') }]} />}
+        : <FloorShadows feet={[{ x: 0, z: 0, w: W, d: D, castors: m.type === 'cart' || !!(s.castors || s.placement === 'mobile'), ...CASTOR_INSET(m) }]} />}
       <group position={[-W / 2, 0, -D / 2]}>
         <ModuleBody m={m} s={s} />
       </group>
