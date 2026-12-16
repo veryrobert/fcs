@@ -11,8 +11,10 @@ button:disabled{opacity:.35;cursor:default}
 svg{flex:none}
 .muted{color:var(--mute)}.small{font-size:13px}.db{display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.logo{display:inline-flex;align-items:center;color:var(--blue)}
-.logo svg{display:block;height:34px;width:auto}
+.logo{display:inline-flex;align-items:flex-end;gap:7px;color:var(--blue)}
+.logo svg{display:block;width:auto}
+.logo .lm{height:34px}
+.logo .wm{height:16.5px;margin-bottom:5px}
 .logo.light{color:#fff}
 .mark{display:inline-block;width:27px;height:24px;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--blue);color:#fff;border-radius:999px;padding:11px 22px;font-weight:500;min-height:44px;transition:transform .15s,background .2s}

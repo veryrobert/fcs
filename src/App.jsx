@@ -85,7 +85,7 @@ function Logo({ light }) {
   return (
     <span className={`logo ${light ? 'light' : ''}`} role="img" aria-label="FoodCloud">
       <svg className="lm" viewBox="0 0 64 58" aria-hidden="true"><path d={MARK_D} fill="currentColor" /></svg>
-      <svg className="wm" viewBox="64 0 148 58" aria-hidden="true"><path d={WORD_D} fill="currentColor" /></svg>
+      <svg className="wm" viewBox="73 27.5 139 21.5" aria-hidden="true"><path d={WORD_D} fill="currentColor" /></svg>
     </span>
   );
 }
