@@ -1,0 +1,98 @@
+// Catalogue for the prototype. All prices are sample figures in euro.
+
+export const CELL = 660; // mm, half a bay
+export const MAX_CELLS = 12;
+export const DEPTH = 700;
+
+export const LEVELS = [
+  { id: 1, title: 'Pop-up', line: 'Set up and packed away each session. One low bay.', crew: 1 },
+  { id: 2, title: 'Small', line: 'A high bay and a low bay.', crew: 2 },
+  { id: 3, title: 'Medium', line: 'Three high bays.', crew: 3 },
+  { id: 4, title: 'Large', line: 'Three high bays, a counter and drawers.', crew: 4 },
+];
+
+export const PRESETS = {
+  1: ['low'],
+  2: ['high', 'low'],
+  3: ['high', 'high', 'high'],
+  4: ['high', 'high', 'high', 'counter', 'drawer'],
+};
+
+export const PLACEMENTS = [
+  { id: 'wall', name: 'Against a wall', line: 'One face, back panels on.' },
+  { id: 'floating', name: 'Floating', line: 'Stands on its own, away from a wall.' },
+  { id: 'mobile', name: 'Moving around', line: 'On castors, rolls between rooms.' },
+];
+
+export const MODULES = {
+  high: { name: 'High bay', cells: 2, h: 1800, line: 'Stock, crate rails, open shelf, angled tray' },
+  low: { name: 'Low bay', cells: 2, h: 1200, line: 'Display within seated reach' },
+  counter: { name: 'Counter', cells: 2, h: 940, line: 'Flat worktop, crates below' },
+  fridge: { name: 'Fridge bay', cells: 1, h: 900, line: 'Plug-in fridge, needs a socket with RCD' },
+  drawer: { name: 'Drawer tower', cells: 1, h: 1200, line: 'Steel drawers, one crate each' },
+  gap: { name: 'Gap', cells: 1, h: 0, line: 'Space for a bin, a door or a chair' },
+  cart: { name: 'Cart', cells: 905 / 660, h: 940, d: 660, line: 'Six crates on castors, lid with padlock' },
+};
+
+// How the pantry is used decides which modules it starts from and can use
+export const USES = [
+  { id: 'away', title: 'Pop-up', line: 'Carts and units on castors, set up for each session.', types: ['cart', 'low', 'counter', 'drawer', 'gap'] },
+  { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place, with a fridge if you need one.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'] },
+];
+
+export const ROOM_DEFAULT = { w: 6000, h: 4000 };
+
+export const KITS = [
+  { id: 'hoop', name: 'Hoop', title: 'Bent aluminium', line: 'Curved tube frame with soft corners', frames: ['Natural', 'White', 'Charcoal'] },
+  { id: 'grid', name: 'Grid', title: 'Aluminium frame', line: 'Square 40 × 40 profile, strongest', frames: ['Natural', 'White', 'Charcoal'] },
+  { id: 'osb', name: 'OSB', title: 'OSB board', line: 'Slot-together strand board, cheapest', frames: ['Natural', 'White-washed'] },
+  { id: 'ply', name: 'Plywood', title: 'Birch plywood', line: 'Slot-together, finer finish', frames: ['Natural', 'White-washed'] },
+];
+
+export const FRAME_HEX = {
+  Natural: { hoop: '#c9ccd0', grid: '#c9ccd0', osb: '#d8b98a', ply: '#e9d6b4' },
+  White: { hoop: '#f2f2ef', grid: '#f2f2ef' },
+  Charcoal: { hoop: '#3a3d42', grid: '#3a3d42' },
+  'White-washed': { osb: '#ece4d6', ply: '#f1ebe0' },
+};
+
+// Sample highlight values standing in for the FoodCloud range.
+export const HIGHLIGHTS = [
+  { id: 'blue', name: 'Blue', hex: '#0b4fae' },
+  { id: 'yellow', name: 'Yellow', hex: '#f6c343' },
+  { id: 'pink', name: 'Pink', hex: '#f26ca7' },
+  { id: 'green', name: 'Green', hex: '#3fae6a' },
+];
+
+export const ACCESSORIES = [
+  { id: 'crateGrey', name: 'Grey stock crates with lids', unit: 'pack of 3', price: 54 },
+  { id: 'crateDisplay', name: 'Display crates in highlight colour', unit: 'pack of 3', price: 48 },
+  { id: 'labels', name: 'Crate labels and clips', unit: 'set of 24', price: 25 },
+  { id: 'totes', name: 'Plain tote bags', unit: 'pack of 50', price: 60 },
+  { id: 'aboard', name: 'A-board sign', unit: 'each', price: 85 },
+  { id: 'logger', name: 'Spare fridge temperature logger', unit: 'each', price: 30, needs: 'fridge' },
+  { id: 'coolbox', name: 'Cool box for chilled stock', unit: 'each', price: 120 },
+];
+
+const KIT_FACTOR = { hoop: 1, grid: 1.2, osb: 0.6, ply: 0.8 };
+const BASE = { high: 420, low: 320, counter: 280, fridge: 690, drawer: 380, gap: 0, cart: 640 };
+
+export const PRICE = {
+  module: (type, kit) => (type === 'fridge' ? BASE.fridge : Math.round(BASE[type] * (KIT_FACTOR[kit] ?? 1))),
+  castors: 60,
+  lights: 45,
+  sign: 40,
+  assembly: 0.15,
+  spread: 0.12,
+};
+
+// Crates held by each module (stock, display)
+export const CRATES = {
+  high: [6, 3],
+  low: [3, 3],
+  counter: [6, 0],
+  drawer: [4, 0],
+  fridge: [0, 0],
+  gap: [0, 0],
+  cart: [6, 0],
+};

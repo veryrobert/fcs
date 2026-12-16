@@ -1,0 +1,62 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      # Encrypt the single-file build with the site password. Without the
+      # password the page shows only a password box; the app can't be read.
+      - name: Password-protect
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          if [ -z "$SITE_PASSWORD" ]; then
+            echo "::error::SITE_PASSWORD secret is not set. Refusing to publish an unprotected site."
+            exit 1
+          fi
+          npx staticrypt dist/index.html -p "$SITE_PASSWORD" -d dist --short --remember 30 \
+            --template-title "FoodCloud pantry kit" \
+            --template-instructions "Enter the password to open the pantry kit builder." \
+            --template-button "Open" \
+            --template-color-primary "#0b4fae" \
+            --template-color-secondary "#e9f0fa"
+          grep -q staticrypt dist/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
