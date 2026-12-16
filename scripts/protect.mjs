@@ -60,7 +60,7 @@ label.f{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
 .rem input{width:18px;height:18px;accent-color:var(--blue);margin:0}
 #go{width:100%;font:inherit;font-weight:500;padding:12px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer}
 #go:disabled{opacity:.7;cursor:progress}
-.logo{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:20px;color:var(--blue);letter-spacing:-.01em;margin:0 0 20px}
+.logo{display:flex;align-items:center;justify-content:center;gap:18px;font-weight:700;font-size:40px;color:var(--blue);letter-spacing:-.01em;margin:0 0 24px}
 .logo svg{display:block}
 .err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:0}
 .err:empty{display:none}
@@ -68,7 +68,7 @@ label.f{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
 </head>
 <body>
 <main>
-<div class="logo"><svg width="27" height="24" viewBox="0 0 64 58" aria-hidden="true"><path d="${MARK_D}" fill="currentColor"/></svg>FoodCloud</div>
+<div class="logo"><svg width="54" height="48" viewBox="0 0 64 58" aria-hidden="true"><path d="${MARK_D}" fill="currentColor"/></svg>FoodCloud</div>
 <form id="f" autocomplete="on">
 <h1>Pantry kit builder</h1>
 <p>Enter the password to open it.</p>
