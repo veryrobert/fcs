@@ -10,8 +10,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { webcrypto as crypto } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-// FoodCloud mark, shared with the app (src/mark.js).
-const MARK_D = readFileSync(new URL('../src/mark.js', import.meta.url), 'utf8').match(/'([^']+)'/)[1];
+// FoodCloud logo (mark + wordmark), drawn in the brand blue.
+const LOGO_D = readFileSync(new URL('../src/foodcloud-logo.svg', import.meta.url), 'utf8').match(/ d="([^"]+)"/)[1];
 
 const file = process.argv[2] || 'dist/index.html';
 const password = process.env.SITE_PASSWORD;
@@ -60,15 +60,15 @@ label.f{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
 .rem input{width:18px;height:18px;accent-color:var(--blue);margin:0}
 #go{width:100%;font:inherit;font-weight:500;padding:12px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer}
 #go:disabled{opacity:.7;cursor:progress}
-.logo{display:flex;align-items:center;justify-content:center;gap:18px;font-weight:700;font-size:40px;color:var(--blue);letter-spacing:-.01em;margin:0 0 24px}
-.logo svg{display:block}
+.logo{display:flex;justify-content:center;color:var(--blue);margin:0 0 24px}
+.logo svg{display:block;width:212px;max-width:100%;height:auto}
 .err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:0}
 .err:empty{display:none}
 </style>
 </head>
 <body>
 <main>
-<div class="logo"><svg width="54" height="48" viewBox="0 0 64 58" aria-hidden="true"><path d="${MARK_D}" fill="currentColor"/></svg>FoodCloud</div>
+<div class="logo"><svg viewBox="0 0 212 58" role="img" aria-label="FoodCloud"><path d="${LOGO_D}" fill="currentColor"/></svg></div>
 <form id="f" autocomplete="on">
 <h1>Pantry kit builder</h1>
 <p>Enter the password to open it.</p>
