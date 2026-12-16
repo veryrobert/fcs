@@ -114,11 +114,11 @@ function Welcome({ start }) {
   );
 }
 
-function Choice({ k, icon: Icon, illo, title, sub, line, on, pick, soon }) {
+function Choice({ k, icon: Icon, illo, title, sub, line, on, pick, soon, tag }) {
   return (
     <button className={`choice ${on ? 'on' : ''} ${soon ? 'soon' : ''} ${illo ? 'illo' : ''}`} onClick={pick}>
       {illo ? <span className="ci-illo"><Svg src={illo} /></span> : Icon && <span className="ci"><Icon size={22} strokeWidth={1.8} /></span>}
-      <span className="choice-text"><span className="choice-t">{title}{soon ? <span className="choice-s">Coming soon</span> : sub && <span className="choice-s">{sub}</span>}</span>{line && <span className="choice-l">{line}</span>}</span>
+      <span className="choice-text"><span className="choice-t">{title}{soon ? <span className="choice-s">Coming soon</span> : sub && <span className={`choice-s${tag ? ' tag' : ''}`}>{sub}</span>}</span>{line && <span className="choice-l">{line}</span>}</span>
       <Check size={18} className="tick" style={{ opacity: on ? 1 : 0 }} />
     </button>
   );
@@ -215,7 +215,7 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">What kind of pop-up?</h2>
               <p className="qh">You can build a cart. The tent and food truck are rented, through FoodCloud.</p>
               <div className="choices">
-                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} line={p.line} soon={p.soon} sub={p.talk ? 'Rental, for event teams' : undefined} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
+                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} line={p.line} soon={p.soon} sub={p.talk ? 'Rental, for event teams' : undefined} tag={p.talk} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
               </div>
             </>
           )}
