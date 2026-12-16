@@ -34,9 +34,14 @@ const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge
 const USE_ICON = { away: Tent, standing: Warehouse, pickup: Package };
 const POPUPS = [
   { id: 'cart', title: 'Cart', line: 'Six crates on castors, with a lid that locks.', icon: ShoppingCart, illo: TROLLEY },
-  { id: 'tent', title: 'Tent', line: 'A stall for outdoor sessions and events.', icon: Tent, soon: true, illo: TENT },
-  { id: 'truck', title: 'Food truck', line: 'A van fitted out to visit campuses.', icon: Truck, soon: true, illo: FOODTRUCK },
+  { id: 'tent', title: 'Tent', line: 'A stall for outdoor sessions and events.', icon: Tent, talk: true, illo: TENT },
+  { id: 'truck', title: 'Food truck', line: 'A van fitted out to visit campuses.', icon: Truck, talk: true, illo: FOODTRUCK },
 ];
+// Tent and food truck are rentals for event teams: they open a talk-to-FoodCloud page, not the builder
+const TALK = {
+  tent: { title: 'Pop-up tent', illo: TENT, text: 'A gazebo stall with tables and crates, for outdoor sessions, freshers\u2019 fairs and events.' },
+  truck: { title: 'Food truck', illo: FOODTRUCK, text: 'A van fitted out with shelving and a fridge, that visits campuses on a schedule.' },
+};
 // Options that aren't built yet open a short coming-soon page
 const SOON = {
   standing: { title: 'Permanent pantry', illo: SHOP, text: 'Shelving that stays in place, with a fridge if you need one.' },
@@ -148,7 +153,8 @@ function Questions({ s, set, finish, home }) {
   const pick = (patch, n) => { set(patch); setBlink(JSON.stringify(patch)); setTimeout(() => { setBlink(null); go(n); }, 380); };
   const soonPage = (id) => { setBlink(id); setTimeout(() => { setBlink(null); set({ stage: 'soon', soon: id }); }, 380); };
   const pickUse = (u) => (u.soon ? (set({ use: u.id }), soonPage(u.id)) : pick({ use: u.id }, 2));
-  const pickPopup = (p) => (p.soon ? (set({ popup: p.id }), soonPage(p.id)) : pick({ popup: p.id }, 3));
+  const talkPage = (id) => { setBlink(id); setTimeout(() => { setBlink(null); set({ stage: 'talk', popup: id }); }, 380); };
+  const pickPopup = (p) => (p.talk ? (set({ popup: p.id }), talkPage(p.id)) : p.soon ? (set({ popup: p.id }), soonPage(p.id)) : pick({ popup: p.id }, 3));
   useEffect(() => {
     const k = (e) => {
       if (e.target.tagName === 'INPUT') return;
@@ -202,9 +208,9 @@ function Questions({ s, set, finish, home }) {
           {s.q === 2 && (
             <>
               <h2 className="qt">What kind of pop-up?</h2>
-              <p className="qh">The cart is ready to build. The others are on the way.</p>
+              <p className="qh">You can build a cart. The tent and food truck are rented, through FoodCloud.</p>
               <div className="choices">
-                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} line={p.line} soon={p.soon} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
+                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} line={p.line} soon={p.soon} sub={p.talk ? 'Rental, for event teams' : undefined} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
               </div>
             </>
           )}
@@ -220,6 +226,40 @@ function Questions({ s, set, finish, home }) {
           )}
         </motion.div>
       </AnimatePresence>
+    </div>
+  );
+}
+
+function Talk({ s, set }) {
+  const it = TALK[s.popup] || TALK.tent;
+  const [msg, setMsg] = useState('');
+  const back = () => set({ stage: 'q', q: 2 });
+  const cart = () => set({ stage: 'q', q: 3, use: 'away', popup: 'cart' });
+  return (
+    <div className="form">
+      <div className="progress"><span style={{ width: `${(3 / Q_COUNT) * 100}%` }} /></div>
+      <div className="form-top">
+        <Logo />
+        <span className="step"><button className="link back" onClick={back}><ArrowLeft size={16} /> Back</button></span>
+      </div>
+      <motion.div className="fq soon-page" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+        <span className="soon-illo"><Svg src={it.illo} /></span>
+        <p className="eyebrow pink">For event teams</p>
+        <h2 className="qt">{it.title}</h2>
+        <p className="qh">{it.text} It's rented rather than bought, so there's no kit to build. Tell FoodCloud when and where, and the team will come back to you.</p>
+        <form className="talk-form" onSubmit={(e) => { e.preventDefault(); e.currentTarget.reset(); setMsg('In the prototype nothing is sent. A real request would reach the FoodCloud events team.'); }}>
+          <label className="field"><span>Name</span><input required /></label>
+          <label className="field"><span>Campus or team</span><input required /></label>
+          <label className="field"><span>Email</span><input type="email" required /></label>
+          <label className="field"><span>Dates, if you know them</span><input /></label>
+          <label className="field"><span>Note</span><textarea rows={3} /></label>
+          <div className="soon-btns">
+            <button className="btn" type="submit"><MessageCircle size={18} /> Talk to FoodCloud</button>
+            <button className="btn ghost" type="button" onClick={cart}>Build a pop-up cart instead</button>
+          </div>
+          {msg && <p className="note" role="status">{msg}</p>}
+        </form>
+      </motion.div>
     </div>
   );
 }
@@ -707,6 +747,7 @@ export default function App() {
     );
   }
   if (s.stage === 'soon') return <Soon s={s} set={set} />;
+  if (s.stage === 'talk') return <Talk s={s} set={set} />;
   if (s.stage === 'quote') return <Quote s={s} set={set} snapshot={snapshot} back={() => set({ stage: 'build' })} />;
 
   const sp = space(s);
