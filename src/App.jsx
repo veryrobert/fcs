@@ -33,7 +33,7 @@ const KIT_ICON = { hoop: Spline, grid: Grid3x3, osb: Layers, ply: Trees };
 const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge: Refrigerator, drawer: Archive, gap: Square, cart: ShoppingCart };
 const USE_ICON = { away: Tent, standing: Warehouse, pickup: Package };
 const POPUPS = [
-  { id: 'cart', title: 'Cart', line: 'Six crates on castors, with a lid that locks.', icon: ShoppingCart, illo: TROLLEY },
+  { id: 'cart', title: 'Cart', line: 'Six crates on castors, with a locking lid.', icon: ShoppingCart, illo: TROLLEY },
   { id: 'tent', title: 'Tent', line: 'A stall for outdoor sessions and events.', icon: Tent, soon: true, illo: TENT },
   { id: 'truck', title: 'Food truck', line: 'A van fitted out to visit campuses.', icon: Truck, soon: true, illo: FOODTRUCK },
 ];
@@ -184,7 +184,7 @@ function Questions({ s, set, finish, home }) {
           {s.q === 0 && (
             <>
               <h2 className="qt">Are you staff or a student?</h2>
-              <p className="qh">This goes on your quote, and sets which funding routes we show.</p>
+              <p className="qh">It sets which funding routes we show.</p>
               <div className="choices">
                 {ROLES.map((r, i) => <Choice key={r.id} k={KEYS[i]} illo={ROLE_ILLO[r.id]} title={r.title} line={r.line} on={s.role === r.id || blink === JSON.stringify({ role: r.id })} pick={() => pick({ role: r.id }, 1)} />)}
               </div>
@@ -192,7 +192,7 @@ function Questions({ s, set, finish, home }) {
           )}
           {s.q === 1 && (
             <>
-              <h2 className="qt">Pop-up, permanent or pick-up?</h2>
+              <h2 className="qt">What kind of pantry?</h2>
               <p className="qh">This sets what it starts from. You can add to it after.</p>
               <div className="choices">
                 {USES.map((u, i) => <Choice key={u.id} k={KEYS[i]} illo={USE_ILLO[u.id]} title={u.title} line={u.line} soon={u.soon} on={s.use === u.id || blink === u.id || blink === JSON.stringify({ use: u.id })} pick={() => pickUse(u)} />)}
