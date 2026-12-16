@@ -479,7 +479,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .choice.soon,.choice.soon:hover{opacity:1;cursor:pointer;background:rgba(255,255,255,.7)}
 @media (hover:hover){.choice.soon:hover{box-shadow:inset 0 0 0 1.5px var(--blue)}}
 /* questions centred on the screen */
-.fq{max-width:604px;padding:24px 22px 96px}
+.fq{max-width:504px;padding:24px 22px 96px}
 .choices{max-width:none}
 @media(max-width:600px){.fq{justify-content:flex-start;padding-top:28px;padding-bottom:40px}}
 .soon-page{align-items:flex-start}
