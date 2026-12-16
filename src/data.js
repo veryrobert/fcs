@@ -55,7 +55,7 @@ export const MODULES = {
 // How the pantry is used decides which modules it starts from and can use
 export const USES = [
   { id: 'away', title: 'Pop-up', line: 'Carts on castors, set up each session.', types: ['cart', 'low', 'counter', 'drawer', 'gap'] },
-  { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'], soon: true },
+  { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'] },
   { id: 'pickup', title: 'Pick-up', line: 'No staff. Food is collected from lockers.', types: [], soon: true },
 ];
 

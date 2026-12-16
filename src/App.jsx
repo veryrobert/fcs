@@ -5,7 +5,7 @@ import {
   Spline, Grid3x3, Layers, Trees, CircleDot, Lightbulb, Signpost, Box, ShoppingBag, Presentation,
   Thermometer, ShoppingCart, Rows3, Rows2, RectangleHorizontal, Refrigerator, Archive, Square, PanelLeft,
   LayoutGrid, Trash2, ArrowLeft, ArrowRight, Maximize2, X, SlidersHorizontal, Download, Handshake,
-  MessageCircle, ArrowUpRight, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
+  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
 } from 'lucide-react';
 import Scene, { ModuleViewer } from './Scene.jsx';
 import RoomPlan from './RoomPlan.jsx';
@@ -18,7 +18,7 @@ const ROLE_ILLO = { student: CONVERSATION, staff: CHECKLIST };
 // Link back to the readiness assessment this builder follows on from
 const ASSESSMENT_URL = 'https://claude.ai/artifact/MayVVb64zqsFRpBXiHM95f';
 import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, CART, CART_SECTIONS, CART_ADDONS, cartSpec } from './data.js';
-import { fillLayout, presetCells, cellsUsed, summarise, newId, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
+import { fillLayout, presetCells, cellsUsed, summarise, newId, syncIds, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
 import { buildQuote } from './pdf.js';
 import { MARK_D, WORD_D } from './logo.js';
@@ -57,6 +57,7 @@ const START = {
   stage: 'welcome', q: 0, role: null, use: null, popup: null, room: null, fridge: null, soon: null,
   kit: null, frame: 'Natural', highlight: 'blue', castors: false, lights: false, signs: true,
   accessories: {}, modules: [], name: '', run: { x: 0, y: 0, rot: 0 }, shapes: [],
+  section: 'colour', visited: [], enquiry: null,
 };
 const Q_COUNT = 4;
 
@@ -65,9 +66,71 @@ const SAVE_KEY = 'fcs-builder-v1';
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (saved && typeof saved === 'object') return { ...START, ...saved };
+    if (saved && typeof saved === 'object') {
+      const st = { ...START, ...saved };
+      syncIds(st.modules);
+      // Older saves kept the quote as its own stage
+      if (st.stage === 'quote') { st.stage = 'build'; st.section = 'quote'; }
+      if (st.stage === 'build' && !st.modules.length) { st.stage = 'q'; st.q = 0; }
+      return st;
+    }
   } catch {}
   return START;
+}
+
+// The workspace sections, in order. Room only shows for a permanent pantry.
+const SECTIONS = [
+  { id: 'room', title: 'Room', hint: 'Set the room size, then drag the pantry where it goes.' },
+  { id: 'colour', title: 'Colour', hint: 'Frame and highlight colour.' },
+  { id: 'layout', title: 'Layout', hint: 'What goes where, left to right.' },
+  { id: 'fit', title: 'Fittings', hint: 'Castors, lights and signs.' },
+  { id: 'extras', title: 'Extras', hint: 'Crates, bags and signs. All optional.' },
+  { id: 'quote', title: 'Quote', hint: 'Your estimate, funding and next steps.' },
+];
+const sectionsFor = (s) => SECTIONS.filter((x) => x.id !== 'room' || s.use === 'standing');
+
+// Each place in the tool has an address, so the browser Back button works
+function routeOf(s) {
+  if (s.stage === 'q') return `#/q/${s.q + 1}`;
+  if (s.stage === 'talk') return `#/talk/${s.popup || 'tent'}`;
+  if (s.stage === 'soon') return `#/soon/${s.soon || 'pickup'}`;
+  if (s.stage === 'build') return `#/${s.section || 'colour'}`;
+  return '#/';
+}
+function parseRoute(hash, s) {
+  const parts = (hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (!parts.length) return { stage: 'welcome' };
+  if (parts[0] === 'q') return { stage: 'q', q: Math.max(0, Math.min(Q_COUNT - 1, (parseInt(parts[1], 10) || 1) - 1)) };
+  if (parts[0] === 'talk') return { stage: 'talk', popup: parts[1] === 'truck' ? 'truck' : 'tent' };
+  if (parts[0] === 'soon') return { stage: 'soon', soon: parts[1] || 'pickup' };
+  if (SECTIONS.some((x) => x.id === parts[0])) return s.modules.length ? { stage: 'build', section: parts[0] } : { stage: 'q', q: 0 };
+  return null;
+}
+
+// A build travels in a link: the settings, deflated and base64url-encoded
+const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry'];
+async function encodeBuild(s) {
+  const cfg = {};
+  SHARE_KEYS.forEach((k) => { if (s[k] !== undefined && s[k] !== null) cfg[k] = s[k]; });
+  const bytes = new TextEncoder().encode(JSON.stringify(cfg));
+  let out = bytes;
+  if (window.CompressionStream) out = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = ''; out.forEach((b) => { bin += String.fromCharCode(b); });
+  return (window.CompressionStream ? 'z' : 'j') + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function decodeBuild(code) {
+  const b64 = code.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  let raw = bytes;
+  if (code[0] === 'z') raw = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  const cfg = JSON.parse(new TextDecoder().decode(raw));
+  const out = {};
+  SHARE_KEYS.forEach((k) => { if (k in cfg) out[k] = cfg[k]; });
+  return out;
+}
+async function shareUrl(s) {
+  const code = await encodeBuild(s);
+  return `${location.origin}${location.pathname}?b=${code}#/quote`;
 }
 
 // Everything the tool works out from the plan rather than asks
@@ -102,8 +165,8 @@ function Logo({ light }) {
 
 /* ---------------- Welcome and questions ---------------- */
 
-function Welcome({ start }) {
-  useEffect(() => { const k = (e) => e.key === 'Enter' && start(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [start]);
+function Welcome({ start, resume, resumeName }) {
+  useEffect(() => { const k = (e) => e.key === 'Enter' && (resume || start)(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [start]);
   return (
     <div className="welcome">
       <Mark className="welcome-mark" size={720} />
@@ -115,10 +178,22 @@ function Welcome({ start }) {
         <p className="eyebrow">Pantry kit builder</p>
         <h1>Build a pantry for your campus.</h1>
         <p className="lead">Four questions, then a 3D builder. You leave with a spec sheet and a cost estimate to take to whoever funds it.</p>
-        <div className="row-start">
-          <button className="btn white wide" onClick={start}>Start</button>
-        </div>
-        <p className="small fade">Takes about two minutes</p>
+        {resume ? (
+          <div className="resume">
+            <button className="resume-card" onClick={resume}>
+              <span className="resume-t"><span className="small">Saved on this device</span><strong>Continue {resumeName || 'your pantry'}</strong></span>
+              <ArrowRight size={20} />
+            </button>
+            <button className="link light" onClick={start}>Or start a new pantry</button>
+          </div>
+        ) : (
+          <>
+            <div className="row-start">
+              <button className="btn white wide" onClick={start}>Start</button>
+            </div>
+            <p className="small fade">Takes about two minutes</p>
+          </>
+        )}
       </motion.div>
     </div>
   );
@@ -167,7 +242,8 @@ function Questions({ s, set, finish, home }) {
   const go = useCallback((n) => { setDir(n > s.q ? 1 : -1); if (n >= Q_COUNT) finish(); else if (n >= 0) set({ q: n }); }, [s.q, set, finish]);
   const pick = (patch, n) => { set(patch); setBlink(JSON.stringify(patch)); setTimeout(() => { setBlink(null); go(n); }, 380); };
   const soonPage = (id) => { setBlink(id); setTimeout(() => { setBlink(null); set({ stage: 'soon', soon: id }); }, 380); };
-  const pickUse = (u) => (u.soon ? (set({ use: u.id }), soonPage(u.id)) : pick({ use: u.id }, 2));
+  // A permanent pantry skips the pop-up question
+  const pickUse = (u) => (u.soon ? (set({ use: u.id }), soonPage(u.id)) : u.id === 'standing' ? pick({ use: u.id, popup: null }, 3) : pick({ use: u.id }, 2));
   const talkPage = (id) => { setBlink(id); setTimeout(() => { setBlink(null); set({ stage: 'talk', popup: id }); }, 380); };
   const pickPopup = (p) => (p.talk ? (set({ popup: p.id }), talkPage(p.id)) : p.soon ? (set({ popup: p.id }), soonPage(p.id)) : pick({ popup: p.id }, 3));
   useEffect(() => {
@@ -196,7 +272,7 @@ function Questions({ s, set, finish, home }) {
       <div className="form-top">
         <Logo />
         <span className="step">
-          <button className="link back" onClick={() => (s.q > 0 ? go(s.q - 1) : home())}><ArrowLeft size={16} /> Back</button>
+          <button className="link back" onClick={() => (s.q === 3 && s.use === 'standing' ? go(1) : s.q > 0 ? go(s.q - 1) : home())}><ArrowLeft size={16} /> Back</button>
           <span className="muted">{s.q + 1} of {Q_COUNT}</span>
         </span>
       </div>
@@ -234,7 +310,7 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">Will you hold chilled food?</h2>
               <p className="qh">Chilled food is kept at 0 to 5 °C, with readings logged.</p>
               <div className="choices">
-                <Choice k="Y" illo={FRIDGE} title="Yes" line="Adds a cool box to the cart" on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
+                <Choice k="Y" illo={FRIDGE} title="Yes" line={s.use === 'standing' ? 'Adds a fridge bay to the shelving' : 'Adds a cool box to the cart'} on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
                 <Choice k="N" illo={CUPBOARD} title="No" line="Shelf-stable food for now" on={s.fridge === false} pick={() => pick({ fridge: false }, 4)} />
               </div>
             </>
@@ -245,39 +321,81 @@ function Questions({ s, set, finish, home }) {
   );
 }
 
-function Talk({ s, set }) {
+// What each rental includes, shown under the photos
+const TALK_FACTS = {
+  tent: ['3 × 3 m gazebo with weighted legs', 'Two folding tables and display crates', 'No power needed'],
+  truck: ['Shelving and a plug-in fridge on board', 'Driven by the FoodCloud events team', 'Needs a parking space near footfall'],
+};
+function Talk({ s, set, toBuild }) {
   const it = TALK[s.popup] || TALK.tent;
-  const [msg, setMsg] = useState('');
-  const back = () => set({ stage: 'q', q: 2 });
-  const cart = () => set({ stage: 'q', q: 3, use: 'away', popup: 'cart' });
+  const other = s.popup === 'truck' ? 'tent' : 'truck';
+  const [sent, setSent] = useState(false);
+  const hasBuild = s.modules.length > 0;
+  const back = () => (hasBuild ? toBuild('extras') : set({ stage: 'q', q: 2 }));
+  const cart = () => (hasBuild ? toBuild('extras') : set({ stage: 'q', q: 3, use: 'away', popup: 'cart' }));
+  const mine = s.use === 'standing' ? 'pantry' : 'cart';
+  const submit = (e) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const enq = { kind: s.popup, from: f.get('from') || '', to: f.get('to') || '' };
+    set({ enquiry: [...(s.enquiry || []).filter((x) => x.kind !== s.popup), enq] });
+    setSent(true);
+  };
   return (
     <div className="form">
-      <div className="progress"><span style={{ width: `${(3 / Q_COUNT) * 100}%` }} /></div>
       <div className="form-top">
         <Logo />
-        <span className="step"><button className="link back" onClick={back}><ArrowLeft size={16} /> Back</button></span>
+        <span className="step"><button className="link back" onClick={back}><ArrowLeft size={16} /> {hasBuild ? 'Back to your pantry' : 'Back'}</button></span>
       </div>
-      <motion.div className="talk-page" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+      <motion.div key={s.popup} className="talk-page" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
         <div className="talk-media" aria-label={`Photos of the ${it.title.toLowerCase()}, coming soon`}>
           <div className="ph ph-main"><span className="soon-illo"><Svg src={it.illo} /></span><span className="ph-cap">Photo coming soon</span></div>
           <div className="ph-row"><div className="ph" /><div className="ph" /><div className="ph" /></div>
+          <ul className="talk-facts">{(TALK_FACTS[s.popup] || TALK_FACTS.tent).map((t) => <li key={t}><Check size={16} /> {t}</li>)}</ul>
         </div>
         <div className="talk-side">
-        <p className="eyebrow pink">For event teams</p>
-        <h2 className="qt">{it.title}</h2>
-        <p className="qh">{it.text} It's rented rather than bought, so there's no kit to build. Tell FoodCloud when and where, and the team will come back to you.</p>
-        <form className="talk-form" onSubmit={(e) => { e.preventDefault(); e.currentTarget.reset(); setMsg('In the prototype nothing is sent. A real request would reach the FoodCloud events team.'); }}>
-          <label className="field"><span>Name</span><input required /></label>
-          <label className="field"><span>Campus or team</span><input required /></label>
-          <label className="field"><span>Email</span><input type="email" required /></label>
-          <label className="field"><span>Dates, if you know them</span><input /></label>
-          <label className="field"><span>Note</span><textarea rows={3} /></label>
-          <div className="soon-btns">
-            <button className="btn" type="submit"><MessageCircle size={18} /> Talk to FoodCloud</button>
-            <button className="btn ghost" type="button" onClick={cart}>Build a pop-up cart instead</button>
-          </div>
-          {msg && <p className="note" role="status">{msg}</p>}
-        </form>
+          <p className="eyebrow pink">Rental, for event teams</p>
+          <h2 className="qt">{it.title}</h2>
+          {!sent ? (
+            <>
+              <p className="qh">{it.text} It's rented rather than bought. Tell FoodCloud when and where, and the events team replies within two working days.</p>
+              <form className="talk-form" onSubmit={submit}>
+                <div className="field-row">
+                  <label className="field"><span>Name</span><input name="name" required /></label>
+                  <label className="field"><span>Email</span><input name="email" type="email" required /></label>
+                </div>
+                <div className="field-row">
+                  <label className="field"><span>Campus or team</span><input name="campus" required /></label>
+                  <label className="field"><span>You are</span>
+                    <select name="role" defaultValue={s.role || ''}><option value="" disabled>Choose</option>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}</select>
+                  </label>
+                </div>
+                <div className="field-row">
+                  <label className="field"><span>From</span><input name="from" type="date" /></label>
+                  <label className="field"><span>To</span><input name="to" type="date" /></label>
+                </div>
+                <label className="field"><span>Note</span><textarea name="note" rows={3} placeholder={s.fridge ? 'You said you hold chilled food.' : ''} /></label>
+                <button className="btn" type="submit"><MessageCircle size={18} /> Send enquiry</button>
+                <p className="small muted">In the prototype nothing is sent.</p>
+              </form>
+              <button className="link talk-alt" onClick={cart}>{hasBuild ? `Back to your ${mine}` : 'Build a pop-up cart instead'} <ArrowRight size={16} /></button>
+            </>
+          ) : (
+            <div className="talk-next" role="status">
+              <p className="qh"><strong>Enquiry saved.</strong> The events team will come back to you about the {it.title.toLowerCase()}. It stays on your pantry's quote and link.</p>
+              <p className="talk-next-h">What next</p>
+              <button className="next-card" onClick={cart}>
+                <span className="ci-illo sm"><Svg src={TROLLEY} /></span>
+                <span className="t-text"><strong>{hasBuild ? `Back to your ${mine}` : 'Build a cart to go with it'}</strong><span className="small muted db">Most events also use a cart for stock and sign-up.</span></span>
+                <ArrowRight size={18} />
+              </button>
+              <button className="next-card" onClick={() => { setSent(false); set({ popup: other }); }}>
+                <span className="ci-illo sm"><Svg src={TALK[other].illo} /></span>
+                <span className="t-text"><strong>Need the {TALK[other].title.toLowerCase()} too?</strong><span className="small muted db">{TALK[other].text}</span></span>
+                <ArrowRight size={18} />
+              </button>
+            </div>
+          )}
         </div>
       </motion.div>
     </div>
@@ -409,10 +527,18 @@ function StylePanel({ s, set }) {
     <div className="opts">
       <section>
         <h3>Kit</h3>
-        <div className="kit-fixed">
-          <span className="kit-illo"><Svg src={KIT_ILLO[kit.id]} /></span>
-          <span className="t-text"><span className="kit-n">{kit.title}</span><span className="small muted db">The pop-up kit comes in one material.</span></span>
-        </div>
+        {s.use === 'standing' ? (
+          <div className="kit-list">
+            {KITS.map((k) => (
+              <button key={k.id} className={`kit-opt ${s.kit === k.id ? 'on' : ''}`} onClick={() => set({ kit: k.id, frame: k.frames.includes(s.frame) ? s.frame : k.frames[0] })}>
+                <span className="kit-illo"><Svg src={KIT_ILLO[k.id]} /></span>
+                <span className="t-text"><span className="kit-n">{k.title}</span><span className="small muted db">{k.line}</span></span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="kit-spec"><span className="kit-illo"><Svg src={KIT_ILLO[kit.id]} /></span><span><strong>{kit.title}</strong><span className="small muted db">The pop-up kit comes in one material.</span></span></p>
+        )}
       </section>
       <section>
         <h3>Frame</h3>
@@ -434,7 +560,6 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
     <div className="opts">
       <section>
         <div className="stats">
-          <span><Ruler size={16} /><strong>{fmtM(sum.length)}</strong> long</span>
           <span><LayoutGrid size={16} /><strong>{sum.area.toFixed(1)} m²</strong></span>
           <span><Box size={16} /><strong>{sum.spaces}</strong> crate spaces</span>
         </div>
@@ -442,7 +567,7 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
       <section>
         <h3>Placement</h3>
         <p className="place-read">{{ wall: 'Against a wall', floating: 'Standing free', mobile: 'Moves on castors' }[s.placement]}</p>
-        <p className="small muted">A pop-up on castors, wheeled out for each session.</p>
+        <p className="small muted">{s.use === 'away' ? 'A pop-up on castors, wheeled out for each session.' : 'Set by where it sits in the room. Move it in the Room section.'}</p>
       </section>
       <section>
         <h3>Modules, left to right</h3>
@@ -456,7 +581,7 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
           </div>
         ); })}
       </section>
-      <section className="restart-sec">{restart}</section>
+      {restart && <section className="restart-sec">{restart}</section>}
     </div>
   );
 }
@@ -486,7 +611,7 @@ function ExtrasPage({ s, set, back, next }) {
         <div className="quote-top"><button className="link back" onClick={back}><ArrowLeft size={16} /> Back to builder</button><Logo /></div>
         <p className="eyebrow pink">Before your quote</p>
         <h1 className="qh1">Add extras</h1>
-        <p className="muted xlead">Tap to add. Everything here is optional.</p>
+        <p className="muted xlead">Add any you need. Everything here is optional.</p>
         <div className="xgrid">
           {list.map((a) => {
             const I = ACC_ICON[a.id]; const il = ACC_ILLO[a.id]; const n = s.accessories[a.id] || 0;
@@ -522,7 +647,146 @@ function ExtrasPage({ s, set, back, next }) {
   );
 }
 
+function ExtrasList({ s, set, goTalk }) {
+  const step = (a, d) => set({ accessories: { ...s.accessories, [a.id]: Math.max(0, Math.min(a.max || 20, (s.accessories[a.id] || 0) + d)) } });
+  const hasFridge = s.modules.some((m) => m.type === 'fridge');
+  const list = ACCESSORIES.filter((a) => a.needs !== 'fridge' || hasFridge);
+  return (
+    <div className="opts">
+      <section>
+        {list.map((a) => {
+          const I = ACC_ICON[a.id]; const il = ACC_ILLO[a.id]; const n = s.accessories[a.id] || 0;
+          return (
+            <div key={a.id} className={`xrow ${n ? 'on' : ''}`}>
+              {il ? <span className="xrow-illo"><Svg src={il} /></span> : <span className="ci sm"><I size={17} /></span>}
+              <span className="t-text"><span className="xrow-n">{a.name}</span><span className="small muted db">{a.unit} · {euroExact(a.price)}</span></span>
+              {n ? (
+                <span className="xrow-step">
+                  <button onClick={() => step(a, -1)} aria-label={`Fewer: ${a.name}`}><Minus size={14} /></button>
+                  <span>{n}</span>
+                  <button onClick={() => step(a, 1)} disabled={n >= (a.max || 20)} aria-label={`More: ${a.name}`}><Plus size={14} /></button>
+                </span>
+              ) : (
+                <button className="xrow-add" onClick={() => step(a, 1)} aria-label={`Add ${a.name}`}><Plus size={16} /></button>
+              )}
+            </div>
+          );
+        })}
+      </section>
+      <section>
+        <h3>For events</h3>
+        <p className="small muted">Rented through FoodCloud, alongside your cart.</p>
+        {['tent', 'truck'].map((k) => {
+          const asked = (s.enquiry || []).some((x) => x.kind === k);
+          return (
+            <button key={k} className="xrow xrow-rent" onClick={() => goTalk(k)}>
+              <span className="xrow-illo"><Svg src={TALK[k].illo} /></span>
+              <span className="t-text"><span className="xrow-n">{TALK[k].title}</span><span className="small muted db">{asked ? 'Enquiry saved' : 'Rental, ask FoodCloud'}</span></span>
+              <ArrowRight size={16} />
+            </button>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
+
+function RoomSection({ s, setRoom, rotateRun, planTool, setPlanTool, setSelShape }) {
+  const [k, setK] = useState(0);
+  return (
+    <div className="opts">
+      <section>
+        <h3>Room size</h3>
+        <RoomInputs key={k} s={s} set={setRoom} onDone={() => setK(k + 1)} />
+      </section>
+      <section>
+        <h3>On the plan</h3>
+        <p className="small muted">Drag the shelving to where it goes. It sits against the nearest wall.</p>
+        <div className="room-acts">
+          <button className="btn ghost small-btn" onClick={rotateRun}><RotateCw size={16} /> Turn it</button>
+          <button className={`btn ghost small-btn ${planTool === 'shape' ? 'on' : ''}`} onClick={() => { setPlanTool(planTool === 'shape' ? 'move' : 'shape'); setSelShape(null); }} aria-pressed={planTool === 'shape'}><Shapes size={16} /> {planTool === 'shape' ? 'Drawing: drag on the plan' : 'Mark something in the room'}</button>
+        </div>
+        <p className="small muted">Mark pillars, doors and tables. The pantry turns red if it overlaps one.</p>
+      </section>
+    </div>
+  );
+}
+
+function QuotePanel({ s, goTalk }) {
+  return (
+    <div className="opts">
+      <section>
+        <p className="small muted">Sample prices. FoodCloud's partners make the kit and confirm the final price, usually within 12% of the estimate below.</p>
+        <Enquiries s={s} goTalk={goTalk} />
+      </section>
+      <QuoteAccordions s={s} first="fund" />
+    </div>
+  );
+}
+
 /* ---------------- Quote ---------------- */
+
+// Download the PDF quote; the picture is taken from the live 3D view when there is one
+function useDownload(s, getSnap) {
+  const [msg, setMsg] = useState('');
+  const [dl, setDl] = useState(undefined);
+  useEffect(() => {
+    let live = true;
+    if (!window.claude?.use) { setDl(null); return undefined; }
+    window.claude.use('downloads').then((d) => live && setDl(d)).catch(() => live && setDl(null));
+    return () => { live = false; };
+  }, []);
+  const download = async () => {
+    let img = null;
+    try { img = getSnap(); } catch { img = null; }
+    const doc = buildQuote(s, img);
+    const name = `${(s.name || 'Pantry kit').replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, ' ').trim() || 'Pantry kit'} quote.pdf`;
+    if (dl) {
+      try { await dl.save({ filename: name, data: doc.output('blob') }); setMsg('Quote saved.'); }
+      catch (e) { setMsg(e?.code === 'declined' ? 'Download cancelled.' : 'The quote could not be saved here. Open the page in a browser to download it.'); }
+    } else {
+      try { const a2 = document.createElement('a'); a2.href = doc.output('bloburl'); a2.download = name; a2.click(); setMsg('Quote downloaded.'); }
+      catch { setMsg('Downloads are not available in this view.'); }
+    }
+  };
+  return { download, msg, ready: dl !== undefined };
+}
+
+function Enquiries({ s, goTalk }) {
+  if (!s.enquiry || !s.enquiry.length) return null;
+  return (
+    <div className="enq">
+      {s.enquiry.map((e) => (
+        <button key={e.kind} className="enq-row" onClick={() => goTalk && goTalk(e.kind)}>
+          <span><strong>Rental enquiry: {TALK[e.kind].title.toLowerCase()}</strong>{e.from && <span className="small muted db">{e.from}{e.to && e.to !== e.from ? ` to ${e.to}` : ''}</span>}</span>
+          <span className="badge">Pending</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Share the build as a link, or email it to yourself
+function ShareRow({ s }) {
+  const [note, setNote] = useState('');
+  const copy = async () => {
+    try { const url = await shareUrl(s); await navigator.clipboard.writeText(url); setNote('Link copied. Anyone with it can open this pantry.'); }
+    catch { setNote('Could not copy here. Try from a browser.'); }
+  };
+  const email = async () => {
+    try { const url = await shareUrl(s); location.href = `mailto:?subject=${encodeURIComponent(`${s.name || 'Campus pantry'}: pantry kit`)}&body=${encodeURIComponent(`Here's the pantry I built:\n\n${url}`)}`; } catch {}
+  };
+  return (
+    <div className="share">
+      <div className="share-row">
+        <button className="btn ghost small-btn" onClick={copy}><Link2 size={16} /> Copy link</button>
+        <button className="btn ghost small-btn" onClick={email}><Mail size={16} /> Email it</button>
+      </div>
+      {note && <p className="small muted" role="status">{note}</p>}
+    </div>
+  );
+}
+
 
 function Accordion({ icon: Icon, title, meta, open, toggle, children }) {
   return (
@@ -544,52 +808,16 @@ function Accordion({ icon: Icon, title, meta, open, toggle, children }) {
   );
 }
 
-function Quote({ s, set, snapshot, back }) {
+function QuoteAccordions({ s, first = 'parts' }) {
   const sum = summarise(s);
   const bt = buildTime(s);
-  const [open, setOpen] = useState('parts');
-  const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState(first);
   const [pmsg, setPmsg] = useState('');
   const [fmsg, setFmsg] = useState('');
-  const [dl, setDl] = useState(undefined);
-  useEffect(() => {
-    let live = true;
-    if (!window.claude?.use) { setDl(null); return undefined; }
-    window.claude.use('downloads').then((d) => live && setDl(d)).catch(() => live && setDl(null));
-    return () => { live = false; };
-  }, []);
-  const download = async () => {
-    const doc = buildQuote(s, snapshot);
-    const name = `${(s.name || 'Pantry kit').replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, ' ').trim() || 'Pantry kit'} quote.pdf`;
-    if (dl) {
-      try { await dl.save({ filename: name, data: doc.output('blob') }); setMsg('Quote saved.'); }
-      catch (e) { setMsg(e?.code === 'declined' ? 'Download cancelled.' : 'The quote could not be saved here. Open the page in a browser to download it.'); }
-    } else {
-      try { const a2 = document.createElement('a'); a2.href = doc.output('bloburl'); a2.download = name; a2.click(); setMsg('Quote downloaded.'); }
-      catch { setMsg('Downloads are not available in this view.'); }
-    }
-  };
   const UI = USE_ICON[s.use];
   const tog = (id) => setOpen(open === id ? null : id);
   return (
-    <motion.div className="quote" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
-      <div className="quote-top"><button className="link back" onClick={back}><ArrowLeft size={16} /> Back to builder</button><Logo /></div>
-      <div className="quote-grid">
-        <div className="quote-left">
-          <p className="eyebrow pink">Your pantry</p>
-          <h1 className="qh1">{s.name || 'Campus pantry'}</h1>
-          {snapshot && <img className="snap" src={snapshot} alt="Isometric view of the finished layout" />}
-        </div>
-        <div className="quote-right">
-          <div className="estimate">
-            <span className="muted">Estimate</span>
-            <strong>{euro(sum.low)}–{euro(sum.high).slice(1)}</strong>
-            <span className="small muted">Sample prices. The kit is made and supplied by FoodCloud's partners, who confirm the final price.</span>
-            <label className="field"><span>Pantry name, for the quote</span><input value={s.name} maxLength={60} placeholder="For example, Trinity pantry" onChange={(e) => set({ name: e.target.value })} /></label>
-            <button className="btn big full" onClick={download} disabled={dl === undefined}><Download size={20} /> Download quote</button>
-            {msg && <p className="note" role="status">{msg}</p>}
-          </div>
-          <div className="accs">
+    <div className="accs">
             <Accordion icon={Ruler} title="Your pantry" meta={fmtM(sum.length)} open={open === 'pantry'} toggle={() => tog('pantry')}>
               <dl className="facts-list">
                 <div><dt>Run</dt><dd>{fmtM(sum.length)} long, {sum.area.toFixed(1)} m² of floor <span className="mm">{sum.mm.length} × {sum.mm.depth} mm</span></dd></div>
@@ -635,6 +863,33 @@ function Quote({ s, set, snapshot, back }) {
               </form>
             </Accordion>
           </div>
+  );
+}
+
+function Quote({ s, set, snapshot, back, goTalk }) {
+  const sum = summarise(s);
+  const { download, msg, ready } = useDownload(s, () => snapshot || null);
+  return (
+    <motion.div className="quote" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
+      <div className="quote-top"><button className="link back" onClick={back}><ArrowLeft size={16} /> Back to builder</button><Logo /></div>
+      <div className="quote-grid">
+        <div className="quote-left">
+          <p className="eyebrow pink">Your pantry</p>
+          <h1 className="qh1">{s.name || 'Campus pantry'}</h1>
+          {snapshot && <img className="snap" src={snapshot} alt="Isometric view of the finished layout" />}
+        </div>
+        <div className="quote-right">
+          <div className="estimate">
+            <span className="muted">Estimate</span>
+            <strong>{euroExact(sum.total)}</strong>
+            <span className="small muted">Sample prices. FoodCloud's partners make the kit and confirm the final price, usually within 12% of this.</span>
+            <label className="field"><span>Pantry name, for the quote</span><input value={s.name} maxLength={60} placeholder="For example, Trinity pantry" onChange={(e) => set({ name: e.target.value })} /></label>
+            <Enquiries s={s} goTalk={goTalk} />
+            <button className="btn big full" onClick={download} disabled={!ready}><Download size={20} /> Download quote</button>
+            {msg && <p className="note" role="status">{msg}</p>}
+            <ShareRow s={s} />
+          </div>
+          <QuoteAccordions s={s} />
         </div>
       </div>
     </motion.div>
@@ -683,6 +938,30 @@ export default function App() {
   useEffect(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(raw)); } catch {} }, [raw]);
   const s = useMemo(() => derive(raw), [raw]);
   const set = useCallback((patch) => setS((p) => ({ ...p, ...patch })), []);
+  // Keep the address bar in step with where you are, and follow the Back button
+  useEffect(() => {
+    const r = routeOf(raw);
+    if (location.hash !== r) {
+      if (!location.hash || location.hash === '#') history.replaceState(null, '', location.pathname + location.search + r);
+      else history.pushState(null, '', location.pathname + location.search + r);
+    }
+  }, [raw.stage, raw.q, raw.section, raw.popup, raw.soon]);
+  useEffect(() => {
+    const f = () => setS((p) => { const r = parseRoute(location.hash, p); return r ? { ...p, ...r } : p; });
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, []);
+  // Open a shared build from a link
+  useEffect(() => {
+    const code = new URLSearchParams(location.search).get('b');
+    if (!code) return;
+    decodeBuild(code).then((cfg) => {
+      syncIds(cfg.modules);
+      setS({ ...START, ...cfg, stage: cfg.modules && cfg.modules.length ? 'build' : 'welcome', section: 'quote', visited: [] });
+    }).catch(() => {}).finally(() => history.replaceState(null, '', location.pathname + '#/quote'));
+  }, []);
+  const [savedNote, setSavedNote] = useState(false);
+  useEffect(() => { if (raw.stage !== 'build') return undefined; setSavedNote(true); const t = setTimeout(() => setSavedNote(false), 1200); return () => clearTimeout(t); }, [raw]);
   const [selectedId, select] = useState(null);
   const [addAt, setAddAt] = useState(null);
   const [viewer, setViewer] = useState(null);
@@ -708,25 +987,51 @@ export default function App() {
       const run = use === 'away'
         ? { x: snap((room.w - len) / 2), y: snap((room.h - 700) / 2), rot: 0 }
         : { x: snap((room.w - len) / 2), y: 0, rot: 0 };
-      const next = { ...st, use, room, kit: POPUP_KIT, fridge: !!st.fridge, modules, accessories: startExtras({ use, fridge: st.fridge }), castors: use === 'away', shapes: [] };
+      const next = { ...st, use, room, kit: POPUP_KIT, fridge: !!st.fridge, modules, accessories: startExtras({ use, fridge: st.fridge }), castors: use === 'away', shapes: [], section: use === 'standing' ? 'room' : 'colour', visited: [] };
       return { ...next, run: keepRun(next, run) };
     });
-    setView('3d');
+    setView(raw.use === 'standing' ? 'room' : '3d');
     setLoading(true);
     setTimeout(() => { set({ stage: 'build' }); setLoading(false); }, 900);
-  }, [set]);
+  }, [set, raw.use]);
   const captureRef = useRef(null);
   const [quoting, setQuoting] = useState(false);
-  const [extrasOpen, setExtrasOpen] = useState(false);
-  const openExtras = () => { if (!s.modules.length) return; select(null); setAddAt(null); setTab(null); setExtrasOpen(true); };
+  const extrasOpen = s.stage === 'build' && s.section === 'extras' && !wide;
+  const setExtrasOpen = (v) => set({ section: v ? 'extras' : 'layout' });
+  // Move to a workspace section, marking the one you leave as visited
+  const goSection = useCallback((id) => {
+    select(null); setAddAt(null); setSelShape(null);
+    setS((p) => ({ ...p, stage: 'build', section: id, visited: p.visited.includes(p.section) ? p.visited : [...p.visited, p.section] }));
+    if (id === 'room') setView('room'); else setView((v) => (v === 'room' ? '3d' : v));
+  }, []);
+  const goTalk = (k) => set({ stage: 'talk', popup: k });
+  const openExtras = () => { if (!s.modules.length) return; select(null); setAddAt(null); setTab(null); set({ section: 'extras' }); };
+  const grab = () => { try { return captureRef.current ? captureRef.current(1500, 1000) : glRef.current?.domElement.toDataURL('image/png'); } catch { return null; } };
   const toQuote = () => {
     select(null); setAddAt(null); setTab(null); setQuoting(true);
     setTimeout(() => {
-      let img = null;
-      try { img = captureRef.current ? captureRef.current(1500, 1000) : glRef.current?.domElement.toDataURL('image/png'); } catch { img = null; }
-      setSnapshot(img);
-      setTimeout(() => { set({ stage: 'quote' }); setQuoting(false); setExtrasOpen(false); }, 800);
-    }, 400);
+      setSnapshot(grab());
+      setTimeout(() => { set({ section: 'quote' }); setQuoting(false); }, 500);
+    }, 300);
+  };
+  // Chilled food can be switched in place: the cool box and chilled section follow
+  const setChilled = (v) => {
+    setS((p) => {
+      const acc = { ...p.accessories };
+      if (p.use === 'away') { if (v) acc.coolbox = Math.max(1, acc.coolbox || 0); else delete acc.coolbox; }
+      let modules = p.modules;
+      if (p.use === 'standing') {
+        if (v && !modules.some((m) => m.type === 'fridge')) modules = [...modules, { id: newId(), type: 'fridge', preset: 'display' }];
+        if (!v) modules = modules.filter((m) => m.type !== 'fridge');
+      } else if (v) {
+        modules = modules.map((m) => (m.type === 'cart' && !(m.sections || []).includes('chilled') ? { ...m, sections: cartSpec(m, true).sections.map((x, i) => (i === 2 ? 'chilled' : x)) } : m));
+      }
+      const next = { ...p, fridge: v, accessories: acc, modules };
+      return { ...next, run: keepRun(next) };
+    });
+    clearTimeout(toastT.current);
+    setToast({ text: v ? (s.use === 'away' ? 'Cool box and chilled section added' : 'Fridge bay added') : (s.use === 'away' ? 'Cool box removed' : 'Fridge bay removed'), undo: () => { setChilled(!v); setToast(null); } });
+    toastT.current = setTimeout(() => setToast(null), 6000);
   };
   const selected = s.modules.find((m) => m.id === selectedId);
   const [toast, setToast] = useState(null);
@@ -766,6 +1071,14 @@ export default function App() {
     return () => clearTimeout(t);
   }, [selectedId, addAt]);
 
+  const { download, msg: dlMsg, ready: dlReady } = useDownload(s, grab);
+  const [confirmType, setConfirmType] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(false);
+  useEffect(() => {
+    if (wide || s.stage !== 'build' || s.section !== 'quote' || snapshot !== null) return undefined;
+    const t = setTimeout(() => setSnapshot(grab() || ''), 900);
+    return () => clearTimeout(t);
+  }, [wide, s.stage, s.section, snapshot]);
   const bottomRef = useRef(null);
   const [bottomH, setBottomH] = useState(0);
   useEffect(() => {
@@ -775,7 +1088,11 @@ export default function App() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [s.stage]);
-  if (s.stage === 'welcome') return <Welcome start={() => set({ stage: 'q', q: 0 })} />;
+  const hasBuild = s.modules.length > 0;
+  if (s.stage === 'welcome') {
+    return <Welcome start={() => setS({ ...START, stage: 'q', q: 0 })}
+      resume={hasBuild ? () => { set({ stage: 'build', section: s.section || 'colour' }); setView(s.section === 'room' ? 'room' : '3d'); } : null} resumeName={s.name} />;
+  }
   if (s.stage === 'q') {
     return (
       <>
@@ -789,11 +1106,14 @@ export default function App() {
     );
   }
   if (s.stage === 'soon') return <Soon s={s} set={set} />;
-  if (s.stage === 'talk') return <Talk s={s} set={set} />;
-  if (s.stage === 'quote') return <Quote s={s} set={set} snapshot={snapshot} back={() => set({ stage: 'build' })} />;
+  if (s.stage === 'talk') return <Talk s={s} set={set} toBuild={goSection} />;
+  // Phones show the quote as its own page; after a reload the picture is taken again first
+  const phoneQuote = !wide && s.section === 'quote';
+  if (phoneQuote && snapshot !== null) return <Quote s={s} set={set} snapshot={snapshot} back={() => set({ section: 'layout' })} goTalk={goTalk} />;
 
   const sp = space(s);
   const UI = USE_ICON[s.use];
+  const setRoom = (p) => setS((st) => { const next = { ...st, ...p }; return { ...next, run: keepRun(next), shapes: st.shapes.map((q) => ({ ...q, x: Math.min(q.x, Math.max(0, p.room.w - q.w)), y: Math.min(q.y, Math.max(0, p.room.h - q.h)) })) }; });
   const shapeSel = s.shapes.find((q) => q.id === selShape);
   const rotateRun = () => {
     const b = { len: runLen(s.modules), d: 700 };
@@ -857,7 +1177,7 @@ export default function App() {
   );
   const viewsEl = (
     <div className="seg views">
-      {[['3d', '3D'], ['front', 'Front'], ['side', 'Side']].map(([id, l]) => {
+      {[...(s.use === 'standing' ? [['room', 'Room']] : []), ['3d', '3D'], ['front', 'Front'], ['side', 'Side']].map(([id, l]) => {
         const I = { room: MapIcon, '3d': Box, front: Square, side: PanelLeft }[id];
         return <button key={id} className={view === id ? 'on' : ''} onClick={() => setView(id)} aria-label={l}><I size={15} /><span className="hide-sm">{l}</span></button>;
       })}
@@ -888,7 +1208,7 @@ export default function App() {
             <button className="ic x" onClick={() => setRoomEdit(false)} aria-label="Close"><X size={18} /></button>
             <h2>Room size</h2>
             <p className="muted">Measure wall to wall.</p>
-            <RoomInputs s={s} set={(p) => setS((st) => { const next = { ...st, ...p }; return { ...next, run: keepRun(next), shapes: st.shapes.map((q) => ({ ...q, x: Math.min(q.x, Math.max(0, p.room.w - q.w)), y: Math.min(q.y, Math.max(0, p.room.h - q.h)) })) }; })} onDone={() => setRoomEdit(false)} />
+            <RoomInputs s={s} set={setRoom} onDone={() => setRoomEdit(false)} />
           </motion.div>
         </motion.div>
       )}
@@ -928,37 +1248,62 @@ export default function App() {
 
   if (wide) {
     const inspectorOpen = !!(selected || addAt || shapeSel);
+    const secs = sectionsFor(s);
+    const cur = secs.find((x) => x.id === s.section) || secs[0];
+    const idx = secs.indexOf(cur);
+    const nextSec = secs.at(idx + 1);
     return (
-      <motion.div className="builder wide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
+      <motion.div className="builder wide ws" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
         <header className="topbar">
-          <div className="tb-left"><Logo /><span className="chip-lvl"><UI size={15} /> {USES.find((u) => u.id === s.use).title}</span></div>
+          <div className="tb-left">
+            <button className="tb-logo" onClick={() => set({ stage: 'welcome' })} aria-label="FoodCloud, back to the start page"><Logo /></button>
+            <span className="tb-sep" />
+            <label className="tb-name"><span className="sr">Pantry name</span><input value={s.name} maxLength={60} placeholder="Untitled pantry" onChange={(e) => set({ name: e.target.value })} /><Pencil size={14} /></label>
+          </div>
           <div className="tb-right">
-            {spaceChip}
-            <button className="btn quote-btn" onClick={openExtras} disabled={empty}>
-              <span className="qb-t"><span>Estimate</span><strong>{empty ? 'Add a module' : `${euro(sum.low)}–${euro(sum.high).slice(1)}`}</strong></span>
-              <span className="qb-go">Get a quote <ArrowRight size={18} /></span>
-            </button>
+            <span className={`saved ${savedNote ? 'on' : ''}`} role="status"><Check size={14} /> Saved on this device</span>
+            <ShareRow s={s} />
           </div>
         </header>
-        <aside className="leftbar" aria-label="Build options">
-          <nav className="lb-tabs" aria-label="Panels">
-            {[['layout', 'Layout', LayoutGrid], ['style', 'Kit and colour', Palette], ['fit', 'Fittings', Lightbulb]].map(([id, l, I]) => (
-              <button key={id} className={dtab === id ? 'on' : ''} aria-pressed={dtab === id} onClick={() => setDtab(id)}><I size={18} strokeWidth={1.8} /><span>{l}</span></button>
-            ))}
-          </nav>
-          <div className="lb-body">
-            {dtab === 'layout' && <LayoutPanel s={s} set={set} sum={sum} remove={remove} selectedId={selectedId} restart={restartEl} openRoom={() => setView('room')} select={(id) => { select(id); setAddAt(null); setSelShape(null); }} />}
-            {dtab === 'style' && <StylePanel s={s} set={set} />}
-            {dtab === 'fit' && <FittingsPanel s={s} set={set} />}
+        <aside className="rail" aria-label="Your pantry">
+          <div className="rail-in">
+            <p className="rail-h">Your setup</p>
+            <div className="setup">
+              <div className="setup-row">
+                <span className="setup-l">You are</span>
+                <div className="seg xs">{ROLES.map((r) => <button key={r.id} className={s.role === r.id ? 'on' : ''} onClick={() => set({ role: r.id })}>{r.title}</button>)}</div>
+              </div>
+              <div className="setup-row pt">
+                <span className="setup-l">Pantry</span>
+                <span className="setup-v"><UI size={15} /> {s.use === 'away' ? 'Pop-up cart' : 'Permanent'}</span>
+                <button className="ic sm" onClick={() => setConfirmType(!confirmType)} aria-expanded={confirmType} aria-label="Change pantry type" title="Change pantry type"><Pencil size={14} /></button>
+              </div>
+              {confirmType && (
+                <div className="setup-confirm">
+                  <span className="small">A new pantry type starts a new layout. Your other answers stay.</span>
+                  <span className="confirm-row"><button className="btn ghost small-btn" onClick={() => setConfirmType(false)}>Cancel</button><button className="btn small-btn" onClick={() => { setConfirmType(false); set({ stage: 'q', q: 1 }); }}>Change type</button></span>
+                </div>
+              )}
+              <div className="setup-row">
+                <span className="setup-l">Chilled food</span>
+                <button className={`sw ${s.fridge ? 'on' : ''}`} role="switch" aria-checked={!!s.fridge} aria-label="Chilled food" onClick={() => setChilled(!s.fridge)}><span /></button>
+              </div>
+            </div>
+            <p className="rail-h">Sections</p>
+            <nav className="secnav" aria-label="Sections">
+              {secs.map((x, i) => (
+                <button key={x.id} className={`${x.id === cur.id ? 'on' : ''} ${s.visited.includes(x.id) && x.id !== cur.id ? 'done' : ''}`} aria-current={x.id === cur.id ? 'step' : undefined} onClick={() => goSection(x.id)}>
+                  <span className="sn">{s.visited.includes(x.id) && x.id !== cur.id ? <Check size={13} /> : i + 1}</span>{x.title}
+                </button>
+              ))}
+            </nav>
           </div>
+          <div className="rail-foot">{restartEl}</div>
         </aside>
         <main className="stage">
-          <div className="stage-bar">
-            {viewsEl}
-          </div>
           <div className="stage-body">
             <div className="canvas">
-              <Scene captureRef={captureRef} lines={lines} canAdd={sp.canAdd} hidePlus inset={inspectorOpen ? 360 : 0} insetB={0} insetT={0} s={s} selectedId={selectedId}
+              <Scene captureRef={captureRef} lines={lines} canAdd={sp.canAdd} hidePlus inset={inspectorOpen ? 360 : 0} insetB={0} insetT={56} s={s} selectedId={selectedId}
                 onSelect={(id) => { select(id); setAddAt(null); setSelShape(null); }} view={view === 'room' ? '3d' : view} glRef={glRef}
                 addAt={addAt} onAdd={(side) => { setAddAt(side); select(null); setSelShape(null); }} menu={null} addMenu={null} />
             </div>
@@ -966,8 +1311,10 @@ export default function App() {
               <RoomPlan s={s} set={set} selectedId={selectedId} onSelect={selectFromPlan}
                 onAdd={(side) => { setAddAt(side); select(null); setSelShape(null); }} canAdd={sp.canAdd}
                 tool={planTool} setTool={setPlanTool} selShape={selShape} setSelShape={(id) => { setSelShape(id); if (id) { select(null); setAddAt(null); } }}
-                insets={{ t: 0, b: 0, r: inspectorOpen ? 360 : 0, side: 56 }} />
+                insets={{ t: 56, b: 0, r: inspectorOpen ? 360 : 0, side: 56 }} />
             )}
+            <div className="stage-float tl">{viewsEl}</div>
+            <div className="stage-float bl">{spaceChip}</div>
             {toast && <div className="stage-toast"><Toast t={toast} close={() => setToast(null)} /></div>}
             <AnimatePresence mode="wait">
               {inspectorOpen && (
@@ -988,6 +1335,46 @@ export default function App() {
             </AnimatePresence>
           </div>
         </main>
+        <aside className="wpanel" aria-label={cur.title}>
+          <div className="panel-h">
+            <p className="eyebrow pink">Step {idx + 1} of {secs.length}</p>
+            <h2>{cur.title}</h2>
+            <p className="small muted">{cur.hint}</p>
+          </div>
+          <div className="panel-body">
+            <AnimatePresence mode="wait">
+              <motion.div key={cur.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+                {cur.id === 'room' && <RoomSection s={s} setRoom={setRoom} rotateRun={rotateRun} planTool={planTool} setPlanTool={setPlanTool} setSelShape={setSelShape} />}
+                {cur.id === 'colour' && <StylePanel s={s} set={set} />}
+                {cur.id === 'layout' && <LayoutPanel s={s} set={set} sum={sum} remove={remove} selectedId={selectedId} select={(id) => { select(id); setAddAt(null); setSelShape(null); }} />}
+                {cur.id === 'fit' && <FittingsPanel s={s} set={set} />}
+                {cur.id === 'extras' && <ExtrasList s={s} set={set} goTalk={goTalk} />}
+                {cur.id === 'quote' && <QuotePanel s={s} set={set} goTalk={goTalk} />}
+                {nextSec && <button className="link next-link" onClick={() => goSection(nextSec.id)}>Next: {nextSec.title} <ArrowRight size={16} /></button>}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <div className="panel-foot">
+            <AnimatePresence initial={false}>
+              {partsOpen && (
+                <motion.div className="parts" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }}>
+                  <table className="lines"><tbody>
+                    {sum.lines.map((l, i) => <tr key={i}><td>{l.name}<span className="mm">{l.qty} × {euroExact(l.unit)}</span></td><td className="n">{euroExact(l.total)}</td></tr>)}
+                    <tr className="sub"><td>Assembly and delivery, 15%</td><td className="n">{euroExact(sum.assembly)}</td></tr>
+                  </tbody></table>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <div className="price-row">
+              <span className="price"><span className="small muted">Estimate</span><strong>{empty ? 'Add a module' : euroExact(sum.total)}</strong></span>
+              <button className="link sm" onClick={() => setPartsOpen(!partsOpen)} aria-expanded={partsOpen}>Parts and cost ({sum.lines.length}) {partsOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
+            </div>
+            {cur.id === 'quote'
+              ? <button className="btn big full" onClick={download} disabled={!dlReady || empty}><Download size={20} /> Download quote</button>
+              : <button className="btn big full" onClick={() => goSection('quote')} disabled={empty}>Review quote <ArrowRight size={20} /></button>}
+            {dlMsg && cur.id === 'quote' && <p className="small muted" role="status">{dlMsg}</p>}
+          </div>
+        </aside>
         {overlays}
       </motion.div>
     );

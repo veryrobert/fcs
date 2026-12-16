@@ -6,6 +6,8 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 let uid = 0;
 export const newId = () => `m${++uid}`;
+// After loading a saved or shared build, carry on numbering after its highest id
+export const syncIds = (mods) => { for (const m of mods || []) { const n = parseInt(String(m.id).slice(1), 10); if (n > uid) uid = n; } };
 
 export const cellsUsed = (mods) => mods.reduce((s, m) => s + MODULES[m.type].cells, 0);
 
