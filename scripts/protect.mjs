@@ -40,7 +40,7 @@ const page = `<!doctype html>
 :root{--blue:#0b4fae;--tint:#e9f0fa;--ink:#13233f;--mute:#5b6b85;--bad:#b42318}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--tint);color:var(--ink);font:16px/1.5 Poppins,system-ui,sans-serif;display:grid;place-items:center;padding:16px}
+body{background:var(--tint);color:var(--ink);font:16px/1.5 Poppins,system-ui,sans-serif;display:grid;place-items:center;padding:16px 16px calc(16px + 8vh)}
 main{width:100%;max-width:360px;min-width:0}
 @media (max-width:400px){form{padding:24px 20px}}
 form{width:100%;background:#fff;border-radius:12px;padding:28px 24px;box-shadow:0 1px 3px rgba(19,35,63,.12)}

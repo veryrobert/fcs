@@ -21,7 +21,7 @@ import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, 
 import { fillLayout, presetCells, cellsUsed, summarise, newId, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
 import { buildQuote } from './pdf.js';
-import { MARK_D } from './mark.js';
+import { MARK_D, WORD_D } from './logo.js';
 
 function Mark({ className, size = 26 }) {
   return <svg className={className} width={size} height={size * 58 / 64} viewBox="0 0 64 58" aria-hidden="true"><path d={MARK_D} fill="currentColor" /></svg>;
@@ -77,7 +77,12 @@ function useWide() {
 }
 
 function Logo({ light }) {
-  return <span className={`logo ${light ? 'light' : ''}`}><Mark />FoodCloud</span>;
+  return (
+    <span className={`logo ${light ? 'light' : ''}`} role="img" aria-label="FoodCloud">
+      <svg className="lm" viewBox="0 0 64 58" aria-hidden="true"><path d={MARK_D} fill="currentColor" /></svg>
+      <svg className="wm" viewBox="64 0 148 58" aria-hidden="true"><path d={WORD_D} fill="currentColor" /></svg>
+    </span>
+  );
 }
 
 /* ---------------- Welcome and questions ---------------- */
