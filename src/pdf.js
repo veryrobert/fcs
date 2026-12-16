@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { CELL, DEPTH, MODULES, KITS, HIGHLIGHTS, USES, ROLES } from './data.js';
-import { summarise, partsFor, euro, euroExact, fmtM, buildTime, planRects, runBox, modW } from './model.js';
+import { summarise, partsFor, euro, euroExact, fmtM, buildTime, planRects, runBox, modW, shellOf } from './model.js';
 
 const W = 297, H = 167;
 
@@ -42,9 +42,9 @@ export function buildQuote(s, snapshot) {
   const facts = [
     ['Run', `${fmtM(sum.length)} long, ${sum.area.toFixed(1)} square metres of floor`],
     ...(s.role ? [['Asked by', ROLES.find((r) => r.id === s.role).title]] : []),
-    s.use === 'away'
+    s.use === 'away' && !shellOf(s)
       ? ['Use', `Pop-up ${s.popup === 'cart' ? 'cart' : ''}, on castors`.replace('  ', ' ')]
-      : ['Room', `${s.room.w / 1000} × ${s.room.h / 1000} m, ${{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}`],
+      : [shellOf(s)?.word || 'Room', `${s.room.w / 1000} × ${s.room.h / 1000} m, ${{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}`],
     ['Kit', `${kit.title}, ${s.frame.toLowerCase()} frame`],
     ['Highlight', hl.name],
     ['Crates', `Space for ${sum.spaces}, ${sum.supplied || 'none'} supplied`],
@@ -88,7 +88,7 @@ export function buildQuote(s, snapshot) {
   doc.setFontSize(6.5); doc.setTextColor(130);
   doc.text(`${sum.mm.length} mm`, (ox + x) / 2, fy + 17, { align: 'center' });
   doc.setFontSize(8); doc.setTextColor(110); doc.text('Front', ox, 40);
-  if (s.use === 'away') {
+  if (s.use === 'away' && !shellOf(s)) {
     // pop-up: the footprint only, no room
     const px = 178, py = 50;
     const fp = s.modules.filter((m) => m.type !== 'gap').map((m) => ({ w: modW(m.type), d: m.type === 'cart' ? 660 : DEPTH }));
@@ -105,7 +105,7 @@ export function buildQuote(s, snapshot) {
   } else {
     // room plan: the room, the pantry where it sits, and anything drawn in the room
     const rx = 178, ry = 46, rs = Math.min(104 / s.room.w, 86 / s.room.h);
-    doc.setFontSize(8); doc.setTextColor(110); doc.text('Room plan', rx, 40);
+    doc.setFontSize(8); doc.setTextColor(110); doc.text(shellOf(s) ? `${shellOf(s).word} plan` : 'Room plan', rx, 40);
     doc.setDrawColor(200); doc.setLineWidth(0.1);
     for (let gx = 1000; gx < s.room.w; gx += 1000) doc.line(rx + gx * rs, ry, rx + gx * rs, ry + s.room.h * rs);
     for (let gy = 1000; gy < s.room.h; gy += 1000) doc.line(rx, ry + gy * rs, rx + s.room.w * rs, ry + gy * rs);
@@ -124,7 +124,7 @@ export function buildQuote(s, snapshot) {
     }
     const b = runBox(s);
     doc.setFontSize(9); doc.setTextColor(34);
-    doc.text(`${s.room.w / 1000} × ${s.room.h / 1000} m room`, rx, ry + s.room.h * rs + 8);
+    doc.text(`${s.room.w / 1000} × ${s.room.h / 1000} m ${(shellOf(s)?.word || 'room').toLowerCase()}`, rx, ry + s.room.h * rs + 8);
     doc.setFontSize(6.5); doc.setTextColor(130);
     doc.text(`Pantry ${b.len} × ${b.d} mm. Grid lines every metre.`, rx, ry + s.room.h * rs + 12);
   }
@@ -138,6 +138,13 @@ export function buildQuote(s, snapshot) {
   const types = [...new Set(s.modules.map((m) => m.type))].filter((t) => t !== 'gap');
   doc.setFontSize(7.5);
   let col = 0;
+  const shell = shellOf(s);
+  if (shell) {
+    doc.setTextColor(34); doc.setFontSize(9); doc.text(shell.name, 14, y);
+    doc.setFontSize(7.5); doc.setTextColor(90);
+    shell.parts.forEach(([name, q], i) => { doc.text(name, 14, y + 6 + i * 5); doc.text(String(q), 14 + 84, y + 6 + i * 5, { align: 'right' }); });
+    y += 8 + shell.parts.length * 5 + 6;
+  }
   for (const t of types) {
     const n = s.modules.filter((m) => m.type === t).length * runs;
     const parts = partsFor(t, s.kit);

@@ -17,6 +17,7 @@ const MAT = {
 import * as THREE from 'three';
 import { woodTextures, woodFor, woodBoxGeometry, TEXM } from './textures.js';
 import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CRATES } from './data.js';
+import { shellOf, roomInRun } from './model.js';
 
 const K = 0.001;
 const INK = '#1d2b44';
@@ -328,18 +329,133 @@ function Drawers({ W, frame, hl, n = 3 }) {
   );
 }
 
+// Tent: trestle table with a cloth, display crates on top
+function Table({ W, hl }) {
+  const top = 0.74, leg = '#8b9096';
+  const legs = [0.14, W - 0.17];
+  return (
+    <group>
+      {legs.map((x) => (
+        <group key={x}>
+          <B x={x} y={0} z={0.08} w={0.03} h={top - 0.03} d={0.03} color={leg} kind="metal" />
+          <B x={x} y={0} z={D - 0.11} w={0.03} h={top - 0.03} d={0.03} color={leg} kind="metal" />
+          <B x={x} y={0.12} z={0.11} w={0.03} h={0.025} d={D - 0.22} color={leg} kind="metal" />
+        </group>
+      ))}
+      <B x={0} y={top - 0.035} z={0} w={W} h={0.035} d={D} color="#f1efe9" kind="plastic" />
+      <B x={-0.004} y={top} z={-0.004} w={W + 0.008} h={0.004} d={D + 0.008} color="#f7f5f0" kind="paint" edges={false} />
+      <B x={-0.004} y={0.22} z={D + 0.002} w={W + 0.008} h={top - 0.218} d={0.004} color={hl} kind="paint" />
+      <B x={-0.008} y={0.22} z={0} w={0.004} h={top - 0.218} d={D + 0.006} color={hl} kind="paint" />
+      <B x={W + 0.004} y={0.22} z={0} w={0.004} h={top - 0.218} d={D + 0.006} color={hl} kind="paint" />
+      {threeCrates(0.18, W - 0.36, top + 0.004, 0.06, { color: hl, h: 0.14, role: 'display' }).map((c, i) => <group key={i}>{c}</group>)}
+    </group>
+  );
+}
+
+// Food truck: racking bolted to the van wall, crate lips and a strap on each shelf
+function VanRack({ W, frame, fk, hl }) {
+  const dd = 0.6, p = 0.04, H = MODULES.vanrack.h * K, a = p, iw = W - 2 * p;
+  const shelves = [0.08, 0.56, 1.04];
+  return (
+    <group>
+      {[[0, 0], [W - p, 0], [0, dd - p], [W - p, dd - p]].map(([x, z], i) => <B key={i} x={x} y={0} z={z} w={p} h={H} d={p} color={frame} kind={fk} />)}
+      {[...shelves, H - p].map((y) => (
+        <group key={y}>
+          <B x={p} y={y} z={0} w={W - 2 * p} h={p} d={p} color={frame} kind={fk} />
+          <B x={p} y={y} z={dd - p} w={W - 2 * p} h={p} d={p} color={frame} kind={fk} />
+        </group>
+      ))}
+      {shelves.map((y) => (
+        <group key={`s${y}`}>
+          <B x={a} y={y + p} z={0.01} w={iw} h={0.018} d={dd - 0.02} color="#e7d3ae" kind="wood" />
+          <B x={a} y={y + p} z={dd - 0.018} w={iw} h={0.07} d={0.018} color="#e7d3ae" kind="wood" />
+        </group>
+      ))}
+      {threeCrates(a, iw, shelves[0] + p + 0.018, 0.0, { lid: true, h: 0.3, role: 'stock' }).map((c, i) => <group key={`a${i}`}>{c}</group>)}
+      {threeCrates(a, iw, shelves[1] + p + 0.018, 0.0, { color: hl, h: 0.22, role: 'display' }).map((c, i) => <group key={`b${i}`}>{c}</group>)}
+      {shelves.slice(0, 2).map((y, i) => <B key={`st${y}`} x={a} y={y + p + (i ? 0.14 : 0.2)} z={dd + 0.002} w={iw} h={0.035} d={0.006} color="#2f3540" kind="rubber" edges={false} />)}
+      <B x={a + 0.02} y={0.012} z={0.0} w={iw - 0.04} h={0.02} d={0.02} color="#6b6e73" kind="metal" />
+    </group>
+  );
+}
+
+function VanFridge({ W }) {
+  return (
+    <group>
+      <B x={0.04} y={0} z={0.08} w={W - 0.08} h={0.04} d={0.56} color="#6b6e73" kind="metal" />
+      <B x={0.04} y={0.04} z={0.08} w={W - 0.08} h={0.62} d={0.56} color="#e9eaec" kind="paint" />
+      <B x={0.035} y={0.66} z={0.075} w={W - 0.07} h={0.06} d={0.57} color="#3a3d42" kind="plastic" />
+      <B x={W / 2 - 0.12} y={0.62} z={0.64} w={0.24} h={0.03} d={0.025} color="#3a3d42" kind="plastic" />
+      <B x={0.1} y={0.12} z={0.642} w={0.12} h={0.05} d={0.004} color="#1d2b44" kind="plastic" edges={false} />
+    </group>
+  );
+}
+
+// The tent or van around the run. r is the floor in the run's frame, in metres.
+function Shell({ kind, r, hl, view }) {
+  const { x0, x1, z0, z1 } = r;
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  if (kind === 'tent') {
+    const H = 2.1, p = 0.035, leg = '#9aa0a6';
+    return (
+      <group>
+        {[[x0, z0], [x1 - p, z0], [x0, z1 - p], [x1 - p, z1 - p]].map(([x, z], i) => <B key={i} x={x} y={0} z={z} w={p} h={H} d={p} color={leg} kind="metal" />)}
+        {[[x0, z0], [x1 - p, z0], [x0, z1 - p], [x1 - p, z1 - p]].map(([x, z], i) => <B key={`w${i}`} x={x + p / 2 - 0.13} y={0} z={z + p / 2 - 0.13} w={0.26} h={0.06} d={0.26} color="#3a3d42" kind="rubber" />)}
+        <B x={x0} y={H - p} z={z0} w={w} h={p} d={p} color={leg} kind="metal" />
+        <B x={x0} y={H - p} z={z1 - p} w={w} h={p} d={p} color={leg} kind="metal" />
+        <B x={x0} y={H - p} z={z0} w={p} h={p} d={d} color={leg} kind="metal" />
+        <B x={x1 - p} y={H - p} z={z0} w={p} h={p} d={d} color={leg} kind="metal" />
+        <B x={x0 - 0.01} y={H - 0.22} z={z1 - 0.002} w={w + 0.02} h={0.22} d={0.006} color={hl} kind="paint" />
+        <B x={x0 - 0.01} y={H - 0.22} z={z0 - 0.004} w={w + 0.02} h={0.22} d={0.006} color={hl} kind="paint" />
+        <B x={x0 - 0.006} y={H - 0.22} z={z0} w={0.006} h={0.22} d={d} color={hl} kind="paint" />
+        <B x={x1} y={H - 0.22} z={z0} w={0.006} h={0.22} d={d} color={hl} kind="paint" />
+        <mesh position={[cx, 0.95, z0 - 0.002]} receiveShadow>
+          <planeGeometry args={[w, 1.9]} />
+          <meshStandardMaterial color="#f4f3ef" roughness={0.9} side={THREE.DoubleSide} />
+        </mesh>
+        {view === '3d' && (
+          <mesh position={[cx, H + 0.35, cz]} rotation={[0, Math.PI / 4, 0]} scale={[w / Math.SQRT2 * 1.01, 1, d / Math.SQRT2 * 1.01]} castShadow>
+            <coneGeometry args={[1, 0.7, 4, 1, true]} />
+            <meshStandardMaterial color={hl} roughness={0.8} side={THREE.DoubleSide} transparent opacity={0.92} />
+          </mesh>
+        )}
+      </group>
+    );
+  }
+  // Van: a cutaway of the load space. Floor, lined back and end walls, the hatch side left open.
+  const H = 1.9, t = 0.02, skin = 0.05;
+  const ply = '#e4cfa6';
+  return (
+    <group>
+      <B x={x0 - skin} y={0.001} z={z0 - skin} w={w + 2 * skin} h={0.006} d={d + skin} color="#4a4f57" kind="rubber" />
+      <B x={x0} y={0} z={z0 - t} w={w} h={H} d={t} color={ply} kind="wood" />
+      <B x={x0 - t} y={0} z={z0} w={t} h={H} d={d} color={ply} kind="wood" />
+      <B x={x1} y={0} z={z0} w={t} h={H} d={d} color={ply} kind="wood" />
+      <B x={x0 - skin} y={-0.06} z={z0 - skin} w={w + 2 * skin} h={H + 0.1} d={skin - t} color="#f5f6f7" kind="paint" />
+      <B x={x0 - skin} y={-0.06} z={z0 - t} w={skin - t} h={H + 0.1} d={d + t} color="#f5f6f7" kind="paint" />
+      <B x={x1 + t} y={-0.06} z={z0 - t} w={skin - t} h={H + 0.1} d={d + t} color="#f5f6f7" kind="paint" />
+      <B x={x0} y={0.002} z={z0 + 0.02} w={w} h={0.012} d={0.03} color="#9aa0a6" kind="metal" />
+      <B x={x0} y={0.002} z={z1 - 0.05} w={w} h={0.012} d={0.03} color="#9aa0a6" kind="metal" />
+      <B x={x0 + 0.1} y={H - 0.04} z={z0} w={w - 0.2} h={0.02} d={0.04} color="#fffbe8" emissive="#fff3c4" edges={false} />
+    </group>
+  );
+}
+
 export function ModuleBody({ m, s, selected, fill }) {
   const def = MODULES[m.type];
   const W = def.cells * CELL * K;
   const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
   const frame = (FRAME_HEX[s.frame] || FRAME_HEX.Natural)[s.kit] || FRAME_HEX.Natural[s.kit];
-  const castors = (s.castors || s.placement === 'mobile') && m.type !== 'cart';
+  const castors = (s.castors || s.placement === 'mobile') && !['cart', 'table', 'vanrack', 'vanfridge'].includes(m.type);
   const lift = castors && m.type !== 'gap' ? 0.125 : 0;
   const fk = s.kit === 'osb' || s.kit === 'ply' ? 'wood' : s.frame === 'Natural' ? 'metal' : 'coat';
   let body = null;
   if (['high', 'low', 'counter'].includes(m.type)) body = <Bay type={m.type} kit={s.kit} W={W} frame={frame} hl={hl} lights={s.lights} signs={s.signs} preset={m.preset} fk={fk} />;
   else if (m.type === 'fridge') body = <Fridge W={W} />;
   else if (m.type === 'cart') body = <Trolley s={s} x={0} z={0.02} />;
+  else if (m.type === 'table') body = <Table W={W} hl={hl} />;
+  else if (m.type === 'vanrack') body = <VanRack W={W} frame={['hoop', 'grid', 'alply'].includes(s.kit) ? frame : '#c9ccd0'} fk={fk === 'wood' ? 'metal' : fk} hl={hl} />;
+  else if (m.type === 'vanfridge') body = <VanFridge W={W} />;
   else if (m.type === 'drawer') body = <Drawers W={W} frame={['hoop', 'grid', 'alply'].includes(s.kit) ? frame : '#ecebe7'} hl={hl} n={4} />;
   const f = fill ? { s: fill.s, d: fill.d } : null;
   return (
@@ -727,7 +843,11 @@ function Capture({ apiRef, box }) {
 export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onAdd, menu, addMenu, inset = 0, insetB = 0, insetT = 0, lines = false, captureRef, hidePlus = false, canAdd = true }) {
   const len = s.modules.reduce((t, m) => t + MODULES[m.type].cells * CELL * K, 0);
   const floating = s.placement === 'floating';
-  const wall = s.placement === 'wall';
+  const shell = shellOf(s);
+  const wall = s.placement === 'wall' && !shell;
+  const sr = shell && s.room ? (() => { const r = roomInRun(s); return { x0: r.x0 * K, x1: r.x1 * K, z0: r.z0 * K, z1: r.z1 * K }; })() : null;
+  const shellKind = s.popup;
+  const hlHex = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
   let x = 0;
   let gs = 3 * (s.accessories.crateGrey || 0), ds = 3 * (s.accessories.crateDisplay || 0);
   const placed = s.modules.map((m) => {
@@ -759,6 +879,7 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
           <ModuleBody m={m} s={s} selected={selectedId === m.id} fill={fill} />
         </Animated>
       ))}
+      {sr && <Shell kind={shellKind} r={sr} hl={hlHex} view={view} />}
       {showPlus && !addAt && !selectedId && ['left', 'right'].map((side) => (
         <Html key={side} position={[side === 'left' ? -0.32 : len + 0.32, 0.95, cz]} center zIndexRange={[3, 1]}>
           <button className="plus3d" aria-label={`Add a module on the ${side}`} onClick={(e) => { e.stopPropagation(); onAdd && onAdd(side); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
@@ -784,9 +905,11 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
         </Animated>
       ))}
       <OrbitControls makeDefault enableDamping minDistance={1.2} maxDistance={28} maxPolarAngle={Math.PI / 2 - 0.02} />
-      <Capture apiRef={captureRef} box={[Math.min(0, -0.05), 0, 0, fullLen, Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), D]} />
+      <Capture apiRef={captureRef} box={sr ? [sr.x0, 0, sr.z0, sr.x1, shellKind === 'tent' ? 2.8 : 2.0, sr.z1] : [Math.min(0, -0.05), 0, 0, fullLen, Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), D]} />
       {!lines && hq && <Post hq={hq} />}
-      <Rig inset={inset} insetB={insetB} insetT={insetT} cx={fullLen / 2} cz={cz} len={Math.max(fullLen, 0.66)} view={view} depth={D} H={Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0)} />
+      {shellKind === 'tent' && sr
+        ? <Rig inset={inset} insetB={insetB} insetT={insetT} cx={(sr.x0 + sr.x1) / 2} cz={(sr.z0 + sr.z1) / 2} len={sr.x1 - sr.x0} view={view} depth={sr.z1 - sr.z0} H={2.6} />
+        : <Rig inset={inset} insetB={insetB} insetT={insetT} cx={fullLen / 2} cz={cz} len={Math.max(fullLen, 0.66)} view={view} depth={D} H={Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0)} />}
     </Canvas>
     </Look.Provider>
   );

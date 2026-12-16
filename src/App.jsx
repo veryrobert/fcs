@@ -5,7 +5,7 @@ import {
   Spline, Grid3x3, Layers, Trees, CircleDot, Lightbulb, Signpost, Box, ShoppingBag, Presentation,
   Thermometer, ShoppingCart, Rows3, Rows2, RectangleHorizontal, Refrigerator, Archive, Square, PanelLeft,
   LayoutGrid, Trash2, ArrowLeft, ArrowRight, Maximize2, X, SlidersHorizontal, Download, Handshake,
-  MessageCircle, ArrowUpRight, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
+  MessageCircle, ArrowUpRight, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package, PanelTop, Library,
 } from 'lucide-react';
 import Scene, { ModuleViewer } from './Scene.jsx';
 import RoomPlan from './RoomPlan.jsx';
@@ -17,8 +17,8 @@ const USE_ILLO = { away: TENT, standing: SHOP, pickup: LOCKER };
 const ROLE_ILLO = { student: CONVERSATION, staff: CHECKLIST };
 // Link back to the readiness assessment this builder follows on from
 const ASSESSMENT_URL = 'https://claude.ai/artifact/MayVVb64zqsFRpBXiHM95f';
-import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT } from './data.js';
-import { fillLayout, presetCells, cellsUsed, summarise, newId, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
+import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, POPUP_KINDS } from './data.js';
+import { fillLayout, presetCells, cellsUsed, summarise, newId, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap, shellOf, typesFor, hasFridge } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
 import { buildQuote } from './pdf.js';
 import { MARK_D } from './mark.js';
@@ -30,12 +30,12 @@ function Mark({ className, size = 26 }) {
 const LEVEL_ICON = { 1: Tent, 2: Box, 3: Boxes, 4: Store };
 const PLACE_ICON = { wall: BrickWall, floating: Columns2, mobile: Move };
 const KIT_ICON = { hoop: Spline, grid: Grid3x3, osb: Layers, ply: Trees };
-const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge: Refrigerator, drawer: Archive, gap: Square, cart: ShoppingCart };
+const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge: Refrigerator, drawer: Archive, gap: Square, cart: ShoppingCart, table: PanelTop, vanrack: Library, vanfridge: Refrigerator };
 const USE_ICON = { away: Tent, standing: Warehouse, pickup: Package };
 const POPUPS = [
   { id: 'cart', title: 'Cart', line: 'Six crates on castors, with a lid that locks.', icon: ShoppingCart, illo: TROLLEY },
-  { id: 'tent', title: 'Tent', line: 'A stall for outdoor sessions and events.', icon: Tent, soon: true, illo: TENT },
-  { id: 'truck', title: 'Food truck', line: 'A van fitted out to visit campuses.', icon: Truck, soon: true, illo: FOODTRUCK },
+  { id: 'tent', title: 'Tent', line: 'A 3 × 3 m gazebo with a table and a cart, for outdoor sessions.', icon: Tent, illo: TENT },
+  { id: 'truck', title: 'Food truck', line: 'A van fitted with racking, a counter at the hatch and a 12 V fridge, to visit campuses.', icon: Truck, illo: FOODTRUCK },
 ];
 // Options that aren't built yet open a short coming-soon page
 const SOON = {
@@ -64,7 +64,7 @@ function derive(s) {
 // Room left for adding, and which module types this use allows
 function space(s) {
   const f = fit(s);
-  const allowed = (USES.find((u) => u.id === s.use) || USES[1]).types;
+  const allowed = typesFor(s);
   const cellsLeft = MAX_CELLS - cellsUsed(s.modules);
   const fits = (t, extra = 0) => modW(t) <= f.spare + extra && MODULES[t].cells <= cellsLeft + (extra ? MODULES[t].cells : 0) + 1e-6;
   return { f, allowed, fits, canAdd: allowed.some((t) => fits(t)) };
@@ -202,7 +202,7 @@ function Questions({ s, set, finish, home }) {
           {s.q === 2 && (
             <>
               <h2 className="qt">What kind of pop-up?</h2>
-              <p className="qh">The cart is ready to build. The others are on the way.</p>
+              <p className="qh">Each one starts with its own kit. You can take modules out after.</p>
               <div className="choices">
                 {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} line={p.line} soon={p.soon} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
               </div>
@@ -213,7 +213,7 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">Will you hold chilled food?</h2>
               <p className="qh">Chilled food is kept at 0 to 5 °C, with readings logged.</p>
               <div className="choices">
-                <Choice k="Y" illo={FRIDGE} title="Yes" line="Adds a cool box to the cart" on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
+                <Choice k="Y" illo={FRIDGE} title="Yes" line={s.popup === 'truck' ? 'Adds a 12 V fridge to the van. It runs off the leisure battery.' : s.popup === 'tent' ? 'Adds a cool box under the table' : 'Adds a cool box to the cart'} on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
                 <Choice k="N" illo={CUPBOARD} title="No" line="Shelf-stable food for now" on={s.fridge === false} pick={() => pick({ fridge: false }, 4)} />
               </div>
             </>
@@ -252,7 +252,7 @@ function Soon({ s, set, home }) {
 }
 
 function startExtras(s) {
-  return s.use === 'away' ? { aboard: 1, ...(s.fridge ? { coolbox: 1 } : {}) } : {};
+  return s.use === 'away' ? { aboard: 1, ...(s.fridge && s.popup !== 'truck' ? { coolbox: 1 } : {}) } : {};
 }
 
 /* ---------------- Builder pieces ---------------- */
@@ -361,7 +361,7 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
       <section>
         <h3>Placement</h3>
         <p className="place-read">{{ wall: 'Against a wall', floating: 'Standing free', mobile: 'Moves on castors' }[s.placement]}</p>
-        <p className="small muted">A pop-up on castors, wheeled out for each session.</p>
+        <p className="small muted">{s.popup === 'tent' ? 'Set up under the gazebo for each session.' : s.popup === 'truck' ? 'Fixed inside the van, opposite the serving hatch.' : 'A pop-up on castors, wheeled out for each session.'}</p>
       </section>
       <section>
         <h3>Modules, left to right</h3>
@@ -394,8 +394,8 @@ function FittingsPanel({ s, set }) {
 
 function ExtrasPage({ s, set, back, next }) {
   const step = (a, d) => set({ accessories: { ...s.accessories, [a.id]: Math.max(0, Math.min(a.max || 20, (s.accessories[a.id] || 0) + d)) } });
-  const hasFridge = s.modules.some((m) => m.type === 'fridge');
-  const list = ACCESSORIES.filter((a) => a.needs !== 'fridge' || hasFridge);
+  const chilled = hasFridge(s.modules);
+  const list = ACCESSORIES.filter((a) => a.needs !== 'fridge' || chilled);
   const picked = list.filter((a) => s.accessories[a.id] > 0);
   const items = picked.reduce((t, a) => t + s.accessories[a.id], 0);
   const extra = picked.reduce((t, a) => t + a.price * s.accessories[a.id], 0);
@@ -514,8 +514,8 @@ function Quote({ s, set, snapshot, back }) {
                 <div><dt>Run</dt><dd>{fmtM(sum.length)} long, {sum.area.toFixed(1)} m² of floor <span className="mm">{sum.mm.length} × {sum.mm.depth} mm</span></dd></div>
                 <div><dt>Kit</dt><dd>{KITS.find((k) => k.id === s.kit).title}, {s.frame.toLowerCase()} frame, {HIGHLIGHTS.find((h) => h.id === s.highlight).name.toLowerCase()} highlight</dd></div>
                 {s.role && <div><dt>Asked by</dt><dd>{ROLES.find((r) => r.id === s.role).title}</dd></div>}
-                <div><dt>Use</dt><dd><span className="lvl"><UI size={15} /> {USES.find((u) => u.id === s.use).title}{s.use === 'away' && s.popup === 'cart' ? ' cart, on castors' : ''}</span></dd></div>
-                {s.use !== 'away' && <div><dt>Room</dt><dd>{s.room.w / 1000} × {s.room.h / 1000} m, {{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}</dd></div>}
+                <div><dt>Use</dt><dd><span className="lvl"><UI size={15} /> {USES.find((u) => u.id === s.use).title}{s.use === 'away' && s.popup ? { cart: ' cart, on castors', tent: ' tent', truck: ' food truck' }[s.popup] : ''}</span></dd></div>
+                {(s.use !== 'away' || shellOf(s)) && <div><dt>{shellOf(s)?.word || 'Room'}</dt><dd>{s.room.w / 1000} × {s.room.h / 1000} m, {{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}</dd></div>}
                 <div><dt>Crates</dt><dd>Space for {sum.spaces}, {sum.supplied ? `${sum.supplied} supplied` : 'none supplied'}<span className="mm">Add crates on the extras page.</span></dd></div>
                 <div><dt>First build</dt><dd>{bt.label}<span className="mm">Estimate. Later builds are quicker.</span></dd></div>
               </dl>
@@ -620,13 +620,17 @@ export default function App() {
   const finish = useCallback(() => {
     setS((st) => {
       const use = st.use || 'standing';
-      const room = st.room || ROOM_DEFAULT;
-      const modules = layoutFor(use, room.w, !!st.fridge);
+      const popup = use === 'away' ? st.popup || 'cart' : null;
+      const shell = use === 'away' ? POPUP_KINDS[popup].shell : null;
+      const room = shell ? shell.room : st.room || ROOM_DEFAULT;
+      const modules = layoutFor(use, room.w, !!st.fridge, popup);
       const len = runLen(modules);
-      const run = use === 'away'
-        ? { x: snap((room.w - len) / 2), y: snap((room.h - 700) / 2), rot: 0 }
+      // Tent: a little in from the back wall, open to the front. Van: along the wall opposite the hatch.
+      const run = popup === 'tent' ? { x: snap((room.w - len) / 2), y: 400, rot: 0 }
+        : popup === 'truck' ? { x: snap((room.w - len) / 2), y: 0, rot: 0 }
+        : use === 'away' ? { x: snap((room.w - len) / 2), y: snap((room.h - 700) / 2), rot: 0 }
         : { x: snap((room.w - len) / 2), y: 0, rot: 0 };
-      const next = { ...st, use, room, kit: POPUP_KIT, fridge: !!st.fridge, modules, accessories: startExtras({ use, fridge: st.fridge }), castors: use === 'away', shapes: [] };
+      const next = { ...st, use, popup, room, kit: POPUP_KIT, fridge: !!st.fridge, modules, accessories: startExtras({ use, popup, fridge: st.fridge }), castors: use === 'away' && popup === 'cart', shapes: [] };
       return { ...next, run: keepRun(next, run) };
     });
     setView('3d');
@@ -783,7 +787,7 @@ export default function App() {
         <>
           <button onClick={rotateRun} aria-label="Turn the pantry" title="Turn the pantry"><RotateCw size={16} /><span className="hide-sm">Turn</span></button>
           <button className={planTool === 'shape' ? 'on pink' : ''} onClick={() => { setPlanTool(planTool === 'shape' ? 'move' : 'shape'); setSelShape(null); }} aria-pressed={planTool === 'shape'} aria-label="Draw a shape" title="Draw something already in the room"><Shapes size={16} /><span className="hide-sm">Shape</span></button>
-          <button onClick={() => setRoomEdit(true)} aria-label="Room size" title="Change the room size"><Ruler size={16} /><span className="hide-sm">{s.room.w / 1000} × {s.room.h / 1000} m</span></button>
+          {!shellOf(s) && <button onClick={() => setRoomEdit(true)} aria-label="Room size" title="Change the room size"><Ruler size={16} /><span className="hide-sm">{s.room.w / 1000} × {s.room.h / 1000} m</span></button>}
         </>
       ) : (
         <button className={lines ? 'on' : ''} onClick={() => setLines(!lines)} aria-pressed={lines} aria-label="Lines"><DraftingCompass size={16} /><span className="hide-sm">Lines</span></button>
@@ -794,7 +798,7 @@ export default function App() {
     <span className="roomtools">
       <button className="pill" onClick={rotateRun} aria-label="Turn the pantry" title="Turn the pantry"><RotateCw size={16} /><span>Turn</span></button>
       <button className={`pill ${planTool === 'shape' ? 'on' : ''}`} onClick={() => { setPlanTool(planTool === 'shape' ? 'move' : 'shape'); setSelShape(null); }} aria-pressed={planTool === 'shape'} title="Draw something already in the room"><Shapes size={16} /><span>Shape</span></button>
-      <button className="pill" onClick={() => setRoomEdit(true)} title="Change the room size"><MapIcon size={16} /><span>{s.room.w / 1000} × {s.room.h / 1000} m</span></button>
+      {!shellOf(s) && <button className="pill" onClick={() => setRoomEdit(true)} title="Change the room size"><MapIcon size={16} /><span>{s.room.w / 1000} × {s.room.h / 1000} m</span></button>}
     </span>
   );
   const roomEditEl = (

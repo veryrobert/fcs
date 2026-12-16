@@ -7,8 +7,8 @@ import { planRects, runBox, fit, keepRun, snap } from './model.js';
 
 const GRID = 100;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const SHORT = { high: 'High', low: 'Low', counter: 'Counter', fridge: 'Fridge', drawer: 'Drawers', gap: 'Gap', cart: 'Cart' };
-const FILL = { high: '#dde8f7', low: '#e6eefa', counter: '#eef3fb', fridge: '#ffffff', drawer: '#e6eefa', gap: '#ffffff', cart: '#fde8f1' };
+const SHORT = { high: 'High', low: 'Low', counter: 'Counter', fridge: 'Fridge', drawer: 'Drawers', gap: 'Gap', cart: 'Cart', table: 'Table', vanrack: 'Racking', vanfridge: 'Fridge' };
+const FILL = { high: '#dde8f7', low: '#e6eefa', counter: '#eef3fb', fridge: '#ffffff', drawer: '#e6eefa', gap: '#ffffff', cart: '#fde8f1', table: '#fde8f1', vanrack: '#dde8f7', vanfridge: '#ffffff' };
 
 export default function RoomPlan({ s, set, selectedId, onSelect, onAdd, canAdd, tool, setTool, selShape, setSelShape, insets }) {
   const svg = useRef(null);

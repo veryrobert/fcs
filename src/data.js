@@ -32,6 +32,10 @@ export const MODULES = {
   drawer: { name: 'Drawer tower', cells: 1, h: 1200, line: 'Steel drawers, one crate each' },
   gap: { name: 'Gap', cells: 1, h: 0, line: 'Space for a bin, a door or a chair' },
   cart: { name: 'Cart', cells: 905 / 660, h: 940, d: 660, line: 'Six crates on castors, lid with padlock' },
+  // Tent and food truck modules. Sizes are common stock sizes; treat them as guesses until a partner confirms.
+  table: { name: 'Folding table', cells: 1830 / 660, h: 740, line: 'Trestle table, fitted cloth in the highlight colour' },
+  vanrack: { name: 'Van racking bay', cells: 2, h: 1500, d: 600, line: 'Shelving bolted to the van wall, crate lips and straps' },
+  vanfridge: { name: '12 V fridge', cells: 1, h: 900, line: 'Compressor fridge, runs off the leisure battery' },
 };
 
 // How the pantry is used decides which modules it starts from and can use
@@ -48,6 +52,23 @@ export const ROLES = [
 
 // The pop-up kit has one material: an aluminium frame with birch ply panels
 export const POPUP_KIT = 'alply';
+
+// Pop-up kinds. Tent and food truck come with a shell (the tent or the van fit-out),
+// priced as one line, and the room plan becomes the tent or van floor.
+// GUESS: shell prices and sizes are sample figures, not supplier quotes.
+export const POPUP_KINDS = {
+  cart: { types: ['cart', 'low', 'counter', 'drawer', 'gap'] },
+  tent: {
+    types: ['table', 'cart', 'low', 'drawer', 'gap'],
+    shell: { name: 'Pop-up gazebo, 3 × 3 m', line: 'Steel frame, printed canopy in the highlight colour, back wall, four leg weights', price: 780, room: { w: 3000, h: 3000 }, word: 'Tent',
+      parts: [['Gazebo frame, 3 × 3 m, steel', 1], ['Canopy, printed in highlight colour', 1], ['Back wall, 3 m', 1], ['Leg weight, 12 kg', 4], ['Wheeled carry bag', 1]] },
+  },
+  truck: {
+    types: ['vanrack', 'counter', 'vanfridge', 'drawer', 'gap'],
+    shell: { name: 'Van fit-out, long-wheelbase panel van', line: 'Ply lining, non-slip floor, tie-down rails, serving hatch, leisure battery. Van not included.', price: 7800, room: { w: 3400, h: 1700 }, word: 'Van',
+      parts: [['Ply lining, 9 mm, walls and doors', 1], ['Non-slip floor, 12 mm ply with vinyl', 1], ['Tie-down rail, 3 m', 2], ['Serving hatch with gas struts, 1200 × 900', 1], ['Leisure battery, 100 Ah, with charger', 1], ['LED strip light', 2]] },
+  },
+};
 
 export const ROOM_DEFAULT = { w: 6000, h: 4000 };
 
@@ -85,10 +106,12 @@ export const ACCESSORIES = [
 ];
 
 const KIT_FACTOR = { alply: 1.1, hoop: 1, grid: 1.2, osb: 0.6, ply: 0.8 };
-const BASE = { high: 420, low: 320, counter: 280, fridge: 690, drawer: 380, gap: 0, cart: 640 };
+const BASE = { high: 420, low: 320, counter: 280, fridge: 690, drawer: 380, gap: 0, cart: 640, vanrack: 360 };
+// Bought in, so the kit does not change the price. GUESS: sample figures.
+const FIXED = { fridge: 690, table: 150, vanfridge: 850 };
 
 export const PRICE = {
-  module: (type, kit) => (type === 'fridge' ? BASE.fridge : Math.round(BASE[type] * (KIT_FACTOR[kit] ?? 1))),
+  module: (type, kit) => (type in FIXED ? FIXED[type] : Math.round(BASE[type] * (KIT_FACTOR[kit] ?? 1))),
   castors: 60,
   lights: 45,
   sign: 40,
@@ -105,4 +128,7 @@ export const CRATES = {
   fridge: [0, 0],
   gap: [0, 0],
   cart: [6, 0],
+  table: [0, 3],
+  vanrack: [3, 3],
+  vanfridge: [0, 0],
 };

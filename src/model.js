@@ -1,4 +1,4 @@
-import { CELL, DEPTH, MODULES, PRESETS, PRICE, CRATES, ACCESSORIES, KITS } from './data.js';
+import { CELL, DEPTH, MODULES, PRESETS, PRICE, CRATES, ACCESSORIES, KITS, POPUP_KINDS, USES } from './data.js';
 
 const GRID = 100;
 export const snap = (v) => Math.round(v / GRID) * GRID;
@@ -33,9 +33,17 @@ export const modW = (t) => Math.round(MODULES[t].cells * CELL);   // mm
 export const modD = (t) => MODULES[t].d || DEPTH;                 // mm
 export const runLen = (mods) => mods.reduce((t, m) => t + modW(m.type), 0);
 
+// The tent or van that a pop-up comes in, if any
+export const shellOf = (s) => (s.use === 'away' ? POPUP_KINDS[s.popup]?.shell : null) || null;
+// Module types this pantry can use
+export const typesFor = (s) => (s.use === 'away' ? (POPUP_KINDS[s.popup] || POPUP_KINDS.cart).types : USES[1].types);
+export const hasFridge = (mods) => mods.some((m) => m.type === 'fridge' || m.type === 'vanfridge');
+
 // Starting layout from how it's used, the length of the back wall and chilled food
-export function layoutFor(use, wallMm, chilled) {
+export function layoutFor(use, wallMm, chilled, popup) {
   const mk = (type) => ({ id: newId(), type, preset: 'display' });
+  if (use === 'away' && popup === 'tent') return [mk('table'), mk('cart')];
+  if (use === 'away' && popup === 'truck') return [mk('vanrack'), mk('counter'), mk(chilled ? 'vanfridge' : 'drawer')];
   if (use === 'away') return [mk('cart')];
   const n = Math.min(9, Math.floor((wallMm - 100) / CELL));
   const r = n - (chilled ? 1 : 0);
@@ -70,6 +78,14 @@ export function planRects(s) {
     lx += w;
     return { m, ...rect };
   });
+}
+// The room rectangle in the 3D scene's frame: x along the run from its left end, z out from its back
+export function roomInRun(s) {
+  const b = runBox(s), r = s.run.rot;
+  const toLocal = (X, Y) => (r === 0 ? [X - b.x, Y - b.y] : r === 180 ? [b.x + b.len - X, b.y + b.d - Y] : r === 90 ? [Y - b.y, b.x + b.d - X] : [b.y + b.len - Y, X - b.x]);
+  const pts = [[0, 0], [s.room.w, 0], [0, s.room.h], [s.room.w, s.room.h]].map(([X, Y]) => toLocal(X, Y));
+  const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
 }
 // Room left along the run's direction, and whether the run sits against a wall
 export function fit(s) {
@@ -116,20 +132,23 @@ export function summarise(s) {
   const lines = [];
   const bays = mods.filter((m) => ['high', 'low', 'counter'].includes(m.type));
   const count = (t) => mods.filter((m) => m.type === t).length * runs;
-  for (const t of ['cart', 'high', 'low', 'counter', 'fridge', 'drawer']) {
+  const shell = shellOf(s);
+  if (shell) lines.push({ group: 'Modules', name: shell.name, qty: 1, unit: shell.price, total: shell.price });
+  const what = { fridge: 'plug-in fridge on plinth', cart: 'with castors and lid', table: '1830 × 760, with fitted cloth', vanfridge: 'compressor, 50 L, with fixing kit' };
+  for (const t of ['cart', 'table', 'high', 'low', 'vanrack', 'counter', 'fridge', 'vanfridge', 'drawer']) {
     const n = count(t);
     if (!n) continue;
     const unit = PRICE.module(t, s.kit);
-    lines.push({ group: 'Modules', name: `${MODULES[t].name}, ${t === 'fridge' ? 'plug-in fridge on plinth' : t === 'cart' ? 'with castors and lid' : kitName}`, qty: n, unit, total: unit * n });
+    lines.push({ group: 'Modules', name: `${MODULES[t].name}, ${what[t] || kitName}`, qty: n, unit, total: unit * n });
   }
-  const nMods = mods.filter((m) => m.type !== 'gap' && m.type !== 'cart').length * runs;
+  const nMods = mods.filter((m) => !['gap', 'cart', 'table', 'vanrack', 'vanfridge'].includes(m.type)).length * runs;
   if (castors && nMods) lines.push({ group: 'Options', name: 'Castor set, 4 wheels, 2 braked', qty: nMods, unit: PRICE.castors, total: PRICE.castors * nMods });
   const lightBays = mods.filter((m) => m.type === 'high').length * runs;
   if (s.lights && lightBays) lines.push({ group: 'Options', name: 'LED bar under top rail', qty: lightBays, unit: PRICE.lights, total: PRICE.lights * lightBays });
   if (s.signs && bays.length) lines.push({ group: 'Options', name: 'Header sign in highlight colour', qty: bays.length * runs, unit: PRICE.sign, total: PRICE.sign * bays.length * runs });
-  const hasFridge = mods.some((x) => x.type === 'fridge');
+  const chilled = hasFridge(mods);
   for (const a of ACCESSORIES) {
-    if (a.needs === 'fridge' && !hasFridge) continue;
+    if (a.needs === 'fridge' && !chilled) continue;
     const q = s.accessories[a.id] || 0;
     if (q) lines.push({ group: 'Accessories', name: `${a.name} (${a.unit})`, qty: q, unit: a.price, total: a.price * q });
   }
@@ -160,19 +179,24 @@ export function partsFor(type, kit) {
     case 'counter': return [frame, rails, [`Worktop, ${board}`, 1], [`Shelf, ${board}, 1215 × 605`, 1]];
     case 'fridge': return [['Plug-in fridge, 600 wide, 130 L', 1], ['Plinth', 1], ['Temperature logger', 1]];
     case 'cart': return [['Cart frame, 30 × 30 aluminium', 1], ['Body panels, 18 mm birch ply', 4], ['Birch ply lid with padlock hasp', 1], ['Crate runners', 6], ['Castor, 125 mm, 2 braked', 4], ['Sign mast', 1]];
+    case 'table': return [['Folding trestle table, 1830 × 760, steel legs', 1], ['Fitted table cloth in highlight colour', 1]];
+    case 'vanrack': return [frame, rails, ['Shelf with crate lip, 18 mm ply, 1240 × 600', 3], ['Wall bracket, steel, bolts into van frame', 4], ['Ratchet strap for crates', 2]];
+    case 'vanfridge': return [['12 V compressor fridge, 50 L', 1], ['Floor fixing kit', 1], ['Fused cable to leisure battery', 1], ['Temperature logger', 1]];
     case 'drawer': return [['Drawer shell, folded steel 660 × 460 × 260', 4], ['Drawer with rolled pull', 4], ['Top tray', 1], ['Plinth', 1]];
     default: return [];
   }
 }
 
 // First-build estimate from the layout. Sample figures.
-const BUILD_MIN = { high: 45, low: 35, counter: 30, fridge: 20, drawer: 25, gap: 0, cart: 10 };
+const BUILD_MIN = { high: 45, low: 35, counter: 30, fridge: 20, drawer: 25, gap: 0, cart: 10, table: 5, vanrack: 50, vanfridge: 40 };
 export function buildTime(s) {
   const mods = s.modules.filter((x) => x.type !== 'gap');
-  const tall = mods.some((x) => ['high', 'counter'].includes(x.type));
+  const tall = mods.some((x) => ['high', 'counter', 'vanrack'].includes(x.type));
   const bays = mods.filter((x) => ['high', 'low', 'counter'].includes(x.type)).length;
-  const crew = Math.min(4, (tall || bays > 1 ? 2 : 1) + (bays > 3 ? 1 : 0));
-  const work = 15 + mods.reduce((t, x) => t + BUILD_MIN[x.type], 0);
+  const shellCrew = s.use === 'away' && (s.popup === 'tent' || s.popup === 'truck') ? 2 : 1;
+  const crew = Math.max(shellCrew, Math.min(4, (tall || bays > 1 ? 2 : 1) + (bays > 3 ? 1 : 0)));
+  // GUESS: putting the gazebo up takes two people about 20 minutes; the van fit-out is done by the partner
+  const work = 15 + (s.popup === 'tent' && s.use === 'away' ? 20 : 0) + mods.reduce((t, x) => t + BUILD_MIN[x.type], 0);
   const mins = Math.ceil(work / (crew === 1 ? 1 : crew * 0.85) / 15) * 15;
   const h = Math.floor(mins / 60), mm = mins % 60;
   const time = h ? `${h} h${mm ? ` ${mm} min` : ''}` : `${mm} min`;
