@@ -492,18 +492,18 @@ function LockerCanopy({ s, len }) {
   const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
   const { lines } = useContext(Look);
   const { Dd, z0 } = lockerZ();
-  const H = LOCKER.H * K, zc = z0 + Dd / 2, CW = len + 0.38;
+  const H = LOCKER.H * K, zc = z0 + Dd / 2, CW = len; // flush with the bank's ends
   const map = useMemo(() => fasciaTex(CW - 0.02, hl), [CW, hl]);
   const nl = Math.max(1, Math.round(len / 1.3));
   return (
     <group>
-      <B x={-0.19} y={H + 0.385} z={zc - 0.345} w={CW} h={0.07} d={1.25} color={DOOR_LIGHT} kind="paint" />
-      <B x={-0.19} y={H + 0.2} z={zc + 0.88} w={CW} h={0.22} d={0.04} color={hl} kind="coat" />
+      <B x={0} y={H + 0.385} z={zc - 0.345} w={CW} h={0.07} d={1.25} color={DOOR_LIGHT} kind="paint" />
+      <B x={0} y={H + 0.2} z={zc + 0.88} w={CW} h={0.22} d={0.04} color={hl} kind="coat" />
       <TexPlane x={len / 2} y={H + 0.31} z={zc + 0.921} w={CW - 0.02} h={0.216} map={map} />
       <B x={0} y={H} z={zc - 0.305} w={len} h={0.385} d={0.05} color={DOOR_LIGHT} kind="paint" />
       {s.lights && (
         <group>
-          <B x={-0.1} y={H + 0.375} z={zc + 0.7} w={CW - 0.18} h={0.01} d={0.03} color="#fffbe8" emissive="#fff3c4" edges={false} />
+          <B x={0.05} y={H + 0.375} z={zc + 0.7} w={CW - 0.1} h={0.01} d={0.03} color="#fffbe8" emissive="#fff3c4" edges={false} />
           {!lines && Array.from({ length: nl }, (_, i) => (
             <pointLight key={i} position={[(i + 0.5) * len / nl, H + 0.25, zc + 0.75]} intensity={0.9} distance={2.6} decay={2} color="#fff1d6" />
           ))}
@@ -1292,7 +1292,7 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
         </Animated>
       ))}
       <OrbitControls makeDefault enableDamping minDistance={1.2} maxDistance={28} maxPolarAngle={Math.PI / 2 - 0.02} />
-      <Capture apiRef={captureRef} box={[pickup ? -0.2 : Math.min(0, -0.05), 0, 0, fullLen + (pickup ? 0.2 : 0), topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), pickup ? D + 0.35 : D]} />
+      <Capture apiRef={captureRef} box={[Math.min(0, -0.05), 0, 0, fullLen, topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), pickup ? D + 0.35 : D]} />
       {!lines && hq && <Post hq={hq} />}
       <Rig inset={inset} insetB={insetB} insetT={insetT} cx={fullLen / 2} cz={cz} len={Math.max(fullLen, 0.66)} view={view} depth={D} H={topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0)} />
     </Canvas>
