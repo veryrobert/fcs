@@ -645,3 +645,5 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .door-stack{flex:none;display:flex;flex-direction:column;gap:2px;width:26px;height:44px;padding:2px;border-radius:4px;background:var(--blue)}
 .door-stack span{display:block;min-height:0;border-radius:1.5px;background:#fff}
 .door-stack span.scr{background:#9ec2f5}
+.opts .setup{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.opts section.restart-sec{border-top:0;border-bottom:0}
