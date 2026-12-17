@@ -283,7 +283,7 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">Are you staff or a student?</h2>
               <p className="qh">It sets which funding routes we show.</p>
               <div className="choices">
-                {ROLES.map((r, i) => <Choice key={r.id} k={KEYS[i]} illo={ROLE_ILLO[r.id]} title={r.title} line={r.line} on={s.role === r.id || blink === JSON.stringify({ role: r.id })} pick={() => pick({ role: r.id }, 1)} />)}
+                {ROLES.map((r, i) => <Choice key={r.id} k={KEYS[i]} title={r.title} line={r.line} on={s.role === r.id || blink === JSON.stringify({ role: r.id })} pick={() => pick({ role: r.id }, 1)} />)}
               </div>
             </>
           )}
@@ -292,7 +292,7 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">What kind of pantry?</h2>
               <p className="qh">This sets what it starts from. You can add to it after.</p>
               <div className="choices">
-                {USES.map((u, i) => <Choice key={u.id} k={KEYS[i]} illo={USE_ILLO[u.id]} title={u.title} line={u.line} soon={u.soon} on={s.use === u.id || blink === u.id || blink === JSON.stringify({ use: u.id })} pick={() => pickUse(u)} />)}
+                {USES.map((u, i) => <Choice key={u.id} k={KEYS[i]} title={u.title} line={u.line} soon={u.soon} on={s.use === u.id || blink === u.id || blink === JSON.stringify({ use: u.id })} pick={() => pickUse(u)} />)}
               </div>
             </>
           )}
@@ -301,7 +301,7 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">What kind of pop-up?</h2>
               <p className="qh">You can build a cart. The tent and food truck are rented, through FoodCloud.</p>
               <div className="choices">
-                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} illo={p.illo} title={p.title} line={p.line} soon={p.soon} sub={p.talk ? 'Rental, for event teams' : undefined} tag={p.talk} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
+                {POPUPS.map((p, i) => <Choice key={p.id} k={KEYS[i]} title={p.title} line={p.line} soon={p.soon} sub={p.talk ? 'Rental, for event teams' : undefined} tag={p.talk} on={s.popup === p.id || blink === p.id || blink === JSON.stringify({ popup: p.id })} pick={() => pickPopup(p)} />)}
               </div>
             </>
           )}
@@ -310,8 +310,8 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">Will you hold chilled food?</h2>
               <p className="qh">Chilled food is kept at 0 to 5 °C, with readings logged.</p>
               <div className="choices">
-                <Choice k="Y" illo={FRIDGE} title="Yes" line={s.use === 'standing' ? 'Adds a fridge bay to the shelving' : 'Adds a cool box to the cart'} on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
-                <Choice k="N" illo={CUPBOARD} title="No" line="Shelf-stable food for now" on={s.fridge === false} pick={() => pick({ fridge: false }, 4)} />
+                <Choice k="Y" title="Yes" line={s.use === 'standing' ? 'Adds a fridge bay to the shelving' : 'Adds a cool box to the cart'} on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
+                <Choice k="N" title="No" line="Shelf-stable food for now" on={s.fridge === false} pick={() => pick({ fridge: false }, 4)} />
               </div>
             </>
           )}
