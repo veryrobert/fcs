@@ -165,6 +165,44 @@ function Logo({ light }) {
 
 /* ---------------- Welcome and questions ---------------- */
 
+/* Phone sheets: drag the header to make the sheet taller, or down to close */
+function useSheetDrag(onClose) {
+  const ref = useRef(null);
+  const d = useRef(null);
+  const onPointerDown = (e) => {
+    if (e.target.closest('button') || !ref.current) return;
+    const el = ref.current;
+    const h = el.getBoundingClientRect().height;
+    if (!el.dataset.base) el.dataset.base = h;
+    d.current = { y: e.clientY, h, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e) => {
+    if (!d.current) return;
+    const el = ref.current;
+    const dy = d.current.y - e.clientY;
+    if (Math.abs(dy) > 4) d.current.moved = true;
+    const max = window.innerHeight - 96;
+    el.style.maxHeight = 'none';
+    el.style.transition = 'none';
+    el.style.height = `${Math.max(90, Math.min(max, d.current.h + dy))}px`;
+  };
+  const onPointerUp = () => {
+    if (!d.current) return;
+    const el = ref.current;
+    const base = +el.dataset.base;
+    const max = window.innerHeight - 96;
+    const h = el.getBoundingClientRect().height;
+    const moved = d.current.moved;
+    d.current = null;
+    el.style.transition = 'height .25s cubic-bezier(.22,1,.36,1)';
+    if (!moved) { el.style.height = `${h < max - 4 ? max : base}px`; return; }
+    if (h < base * 0.6 && onClose) { onClose(); return; }
+    el.style.height = `${h > (base + max) / 2 ? max : base}px`;
+  };
+  return { ref, handle: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
+}
+
 function Welcome({ start, resume, resumeName }) {
   useEffect(() => { const k = (e) => e.key === 'Enter' && (resume || start)(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [start]);
   return (
@@ -1177,6 +1215,8 @@ export default function App() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [s.stage]);
+  const sideDrag = useSheetDrag(() => setTab(null));
+  const bayDrag = useSheetDrag(() => { select(null); setAddAt(null); });
   const hasBuild = s.modules.length > 0;
   if (s.stage === 'welcome') {
     return <Welcome start={() => setS({ ...START, stage: 'q', q: 0 })}
@@ -1232,13 +1272,15 @@ export default function App() {
     </span>
   );
   const bayMenu = (selected || addAt) ? (
-    <motion.aside key={selected ? `m${selected.id}` : `a${addAt}`} className={`side ${wide ? 'float' : 'sheet'} bay`} aria-label={selected ? 'Module options' : 'Add a module'} initial={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} animate={{ x: 0, y: 0, opacity: 1 }} exit={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+    <motion.aside ref={wide ? undefined : bayDrag.ref} key={selected ? `m${selected.id}` : `a${addAt}`} className={`side ${wide ? 'float' : 'sheet'} bay`} aria-label={selected ? 'Module options' : 'Add a module'} initial={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} animate={{ x: 0, y: 0, opacity: 1 }} exit={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+      {!wide && <div className="grab" {...bayDrag.handle} aria-hidden="true"><span /></div>}
       {selected ? <ModuleMenu s={s} set={set} m={selected} close={() => select(null)} view={() => setViewer(selected)} remove={remove} /> : <AddMenu s={s} set={set} side={addAt} close={() => setAddAt(null)} />}
     </motion.aside>
   ) : null;
   const sideEl = (
-          <motion.aside key={tab} className={`side ${wide ? 'float' : 'sheet'}`} initial={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} animate={{ x: 0, y: 0, opacity: 1 }} exit={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="side-h"><strong>{tab === 'setup' ? 'Your setup' : (SECTIONS.find((x) => x.id === tab) || {}).title}</strong><button className="ic" onClick={() => setTab(null)} aria-label="Close"><X size={18} /></button></div>
+          <motion.aside ref={wide ? undefined : sideDrag.ref} key={tab} className={`side ${wide ? 'float' : 'sheet'}`} initial={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} animate={{ x: 0, y: 0, opacity: 1 }} exit={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+            {!wide && <div className="grab" {...sideDrag.handle} aria-hidden="true"><span /></div>}
+            <div className="side-h" {...(wide ? {} : sideDrag.handle)}><strong>{tab === 'setup' ? 'Your setup' : (SECTIONS.find((x) => x.id === tab) || {}).title}</strong><button className="ic" onClick={() => setTab(null)} aria-label="Close"><X size={18} /></button></div>
             {tab === 'setup' && <div className="opts"><section><SetupPanel s={s} set={set} setChilled={setChilled} changeType={() => { setTab(null); set({ stage: 'q', q: 1 }); }} /></section><section className="restart-sec">{restartEl}</section></div>}
             {tab === 'room' && <RoomSection s={s} setRoom={setRoom} rotateRun={rotateRun} planTool={planTool} setPlanTool={setPlanTool} setSelShape={setSelShape} />}
             {tab === 'colour' && <StylePanel s={s} set={set} />}

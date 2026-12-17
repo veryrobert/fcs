@@ -647,3 +647,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .door-stack span.scr{background:#9ec2f5}
 .opts .setup{border-bottom:0;margin-bottom:0;padding-bottom:0}
 .opts section.restart-sec{border-top:0;border-bottom:0}
+/* phone sheets: drag handle */
+.grab{position:sticky;top:0;height:0;z-index:4}
+.grab span{position:absolute;left:0;right:0;top:0;height:26px;touch-action:none;cursor:grab}
+.grab span::after{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#cdd6e4}
+.side.sheet .side-h{touch-action:none}
