@@ -635,3 +635,5 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 /* Coming-soon choices read as unavailable */
 .choice.soon{opacity:.6}
+.appbar{overflow-x:auto;scrollbar-width:none;max-width:100%}.appbar::-webkit-scrollbar{display:none}
+.appbar button{min-width:58px;flex:1 0 auto;padding:8px 6px;font-size:11px}

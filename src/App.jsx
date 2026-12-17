@@ -691,6 +691,34 @@ function ExtrasList({ s, set, goTalk }) {
   );
 }
 
+function SetupPanel({ s, set, setChilled, changeType }) {
+  const [confirm, setConfirm] = useState(false);
+  const UI = USE_ICON[s.use];
+  return (
+    <div className="setup">
+      <div className="setup-row">
+        <span className="setup-l">You are</span>
+        <div className="seg xs">{ROLES.map((r) => <button key={r.id} className={s.role === r.id ? 'on' : ''} onClick={() => set({ role: r.id })}>{r.title}</button>)}</div>
+      </div>
+      <div className="setup-row pt">
+        <span className="setup-l">Pantry</span>
+        <span className="setup-v"><UI size={15} /> {s.use === 'away' ? 'Pop-up cart' : 'Permanent'}</span>
+        <button className="ic sm" onClick={() => setConfirm(!confirm)} aria-expanded={confirm} aria-label="Change pantry type" title="Change pantry type"><Pencil size={14} /></button>
+      </div>
+      {confirm && (
+        <div className="setup-confirm">
+          <span className="small">A new pantry type starts a new layout. Your other answers stay.</span>
+          <span className="confirm-row"><button className="btn ghost small-btn" onClick={() => setConfirm(false)}>Cancel</button><button className="btn small-btn" onClick={() => { setConfirm(false); changeType(); }}>Change type</button></span>
+        </div>
+      )}
+      <div className="setup-row">
+        <span className="setup-l">Chilled food</span>
+        <button className={`sw ${s.fridge ? 'on' : ''}`} role="switch" aria-checked={!!s.fridge} aria-label="Chilled food" onClick={() => setChilled(!s.fridge)}><span /></button>
+      </div>
+    </div>
+  );
+}
+
 function RoomSection({ s, setRoom, rotateRun, planTool, setPlanTool, setSelShape }) {
   const [k, setK] = useState(0);
   return (
@@ -996,7 +1024,7 @@ export default function App() {
   }, [set, raw.use]);
   const captureRef = useRef(null);
   const [quoting, setQuoting] = useState(false);
-  const extrasOpen = s.stage === 'build' && s.section === 'extras' && !wide;
+  const extrasOpen = false;
   const setExtrasOpen = (v) => set({ section: v ? 'extras' : 'layout' });
   // Move to a workspace section, marking the one you leave as visited
   const goSection = useCallback((id) => {
@@ -1149,10 +1177,13 @@ export default function App() {
   ) : null;
   const sideEl = (
           <motion.aside key={tab} className={`side ${wide ? 'float' : 'sheet'}`} initial={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} animate={{ x: 0, y: 0, opacity: 1 }} exit={wide ? { x: 30, opacity: 0 } : { y: 40, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="side-h"><strong>{{ layout: 'Layout', style: 'Kit and colour', fit: 'Fittings' }[tab]}</strong><button className="ic" onClick={() => setTab(null)} aria-label="Close"><X size={18} /></button></div>
-            {tab === 'layout' && <LayoutPanel s={s} set={set} sum={sum} remove={remove} selectedId={selectedId} restart={restartEl} openRoom={() => { setView('room'); setTab(null); }} select={(id) => { select(id); setAddAt(null); setTab(null); }} />}
-            {tab === 'style' && <StylePanel s={s} set={set} />}
+            <div className="side-h"><strong>{tab === 'setup' ? 'Your setup' : (SECTIONS.find((x) => x.id === tab) || {}).title}</strong><button className="ic" onClick={() => setTab(null)} aria-label="Close"><X size={18} /></button></div>
+            {tab === 'setup' && <div className="opts"><section><SetupPanel s={s} set={set} setChilled={setChilled} changeType={() => { setTab(null); set({ stage: 'q', q: 1 }); }} /></section><section className="restart-sec">{restartEl}</section></div>}
+            {tab === 'room' && <RoomSection s={s} setRoom={setRoom} rotateRun={rotateRun} planTool={planTool} setPlanTool={setPlanTool} setSelShape={setSelShape} />}
+            {tab === 'colour' && <StylePanel s={s} set={set} />}
+            {tab === 'layout' && <LayoutPanel s={s} set={set} sum={sum} remove={remove} selectedId={selectedId} select={(id) => { select(id); setAddAt(null); setTab(null); }} />}
             {tab === 'fit' && <FittingsPanel s={s} set={set} />}
+            {tab === 'extras' && <ExtrasList s={s} set={set} goTalk={goTalk} />}
           </motion.aside>
   );
   const shapeTools = shapeSel && (
@@ -1268,27 +1299,7 @@ export default function App() {
         <aside className="rail" aria-label="Your pantry">
           <div className="rail-in">
             <p className="rail-h">Your setup</p>
-            <div className="setup">
-              <div className="setup-row">
-                <span className="setup-l">You are</span>
-                <div className="seg xs">{ROLES.map((r) => <button key={r.id} className={s.role === r.id ? 'on' : ''} onClick={() => set({ role: r.id })}>{r.title}</button>)}</div>
-              </div>
-              <div className="setup-row pt">
-                <span className="setup-l">Pantry</span>
-                <span className="setup-v"><UI size={15} /> {s.use === 'away' ? 'Pop-up cart' : 'Permanent'}</span>
-                <button className="ic sm" onClick={() => setConfirmType(!confirmType)} aria-expanded={confirmType} aria-label="Change pantry type" title="Change pantry type"><Pencil size={14} /></button>
-              </div>
-              {confirmType && (
-                <div className="setup-confirm">
-                  <span className="small">A new pantry type starts a new layout. Your other answers stay.</span>
-                  <span className="confirm-row"><button className="btn ghost small-btn" onClick={() => setConfirmType(false)}>Cancel</button><button className="btn small-btn" onClick={() => { setConfirmType(false); set({ stage: 'q', q: 1 }); }}>Change type</button></span>
-                </div>
-              )}
-              <div className="setup-row">
-                <span className="setup-l">Chilled food</span>
-                <button className={`sw ${s.fridge ? 'on' : ''}`} role="switch" aria-checked={!!s.fridge} aria-label="Chilled food" onClick={() => setChilled(!s.fridge)}><span /></button>
-              </div>
-            </div>
+            <SetupPanel s={s} set={set} setChilled={setChilled} changeType={() => set({ stage: 'q', q: 1 })} />
             <p className="rail-h">Sections</p>
             <nav className="secnav" aria-label="Sections">
               {secs.map((x, i) => (
@@ -1409,9 +1420,9 @@ export default function App() {
           <Logo />
           {spaceChip}
           <span className="tm-right">
-            <button className="cost" onClick={openExtras} disabled={empty} title={empty ? 'Add a module to get a quote' : 'See the quote'}>
+            <button className="cost" onClick={toQuote} disabled={empty} title={empty ? 'Add a module to get a quote' : 'See the quote'}>
               <span className="cost-ic"><Euro size={16} /></span>
-              <span className="cost-t"><span className="cost-l">Estimate</span><strong>{empty ? 'Add a module' : `${euro(sum.low)}–${euro(sum.high).slice(1)}`}</strong></span>
+              <span className="cost-t"><span className="cost-l">Estimate</span><strong>{empty ? 'Add a module' : euroExact(sum.total)}</strong></span>
             </button>
           </span>
         </div>
@@ -1422,8 +1433,8 @@ export default function App() {
         {toast && <Toast t={toast} close={() => setToast(null)} />}
         {!sheet && viewsEl}
         <nav className="appbar" aria-label="Builder">
-          {[['layout', 'Layout', LayoutGrid], ['style', 'Kit and colour', Palette], ['fit', 'Fittings', Lightbulb], ['quote', 'Quote', FileText]].map(([id, l, I]) => (
-            <button key={id} className={tab === id ? 'on' : ''} disabled={id === 'quote' && empty} onClick={() => { if (id === 'quote') openExtras(); else { setTab(tab === id ? null : id); select(null); setAddAt(null); setSelShape(null); } }}>
+          {[['setup', 'Setup', SlidersHorizontal], ...sectionsFor(s).map((x) => [x.id, x.title, { room: MapIcon, colour: Palette, layout: LayoutGrid, fit: Lightbulb, extras: ShoppingBag, quote: FileText }[x.id]])].map(([id, l, I]) => (
+            <button key={id} className={tab === id ? 'on' : ''} disabled={id === 'quote' && empty} onClick={() => { if (id === 'quote') { toQuote(); return; } const open = tab !== id; setTab(open ? id : null); if (open && id !== 'setup') goSection(id); else { select(null); setAddAt(null); setSelShape(null); } }}>
               <I size={21} strokeWidth={1.8} /><span>{l}</span>
             </button>
           ))}
