@@ -5,7 +5,7 @@ import {
   Spline, Grid3x3, Layers, Trees, CircleDot, Lightbulb, Signpost, Box, ShoppingBag, Presentation,
   Thermometer, ShoppingCart, Rows3, Rows2, RectangleHorizontal, Refrigerator, Archive, Square, PanelLeft,
   LayoutGrid, Trash2, ArrowLeft, ArrowRight, Maximize2, X, SlidersHorizontal, Download, Handshake,
-  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
+  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package, Rows4, Tablet,
 } from 'lucide-react';
 import Scene, { ModuleViewer } from './Scene.jsx';
 import RoomPlan from './RoomPlan.jsx';
@@ -17,8 +17,8 @@ const USE_ILLO = { away: TENT, standing: SHOP, pickup: LOCKER };
 const ROLE_ILLO = { student: CONVERSATION, staff: CHECKLIST };
 // Link back to the readiness assessment this builder follows on from
 const ASSESSMENT_URL = 'https://www.alisonboland.com/foodcloud-readiness-assessmentv2.html';
-import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, CART, CART_SECTIONS, CART_ADDONS, cartSpec } from './data.js';
-import { fillLayout, presetCells, cellsUsed, summarise, newId, syncIds, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
+import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, CART, CART_SECTIONS, CART_ADDONS, cartSpec, LOCKER_COLUMNS, DOOR_SIZES, HUB_DOORS, lockerCol } from './data.js';
+import { fillLayout, presetCells, cellsUsed, summarise, newId, syncIds, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap, BANKS, lockerBank, doorCount } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
 import { buildQuote } from './pdf.js';
 import { MARK_D, WORD_D } from './logo.js';
@@ -30,7 +30,7 @@ function Mark({ className, size = 26 }) {
 const LEVEL_ICON = { 1: Tent, 2: Box, 3: Boxes, 4: Store };
 const PLACE_ICON = { wall: BrickWall, floating: Columns2, mobile: Move };
 const KIT_ICON = { hoop: Spline, grid: Grid3x3, osb: Layers, ply: Trees };
-const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge: Refrigerator, drawer: Archive, gap: Square, cart: ShoppingCart };
+const MOD_ICON = { high: Rows3, low: Rows2, counter: RectangleHorizontal, fridge: Refrigerator, drawer: Archive, gap: Square, cart: ShoppingCart, locker: Rows4, lockerhub: Tablet };
 const USE_ICON = { away: Tent, standing: Warehouse, pickup: Package };
 const POPUPS = [
   { id: 'cart', title: 'Cart', line: 'Crate drawers, a lockable store and a worktop, on castors.', icon: ShoppingCart, illo: TROLLEY },
@@ -108,7 +108,7 @@ function parseRoute(hash, s) {
 }
 
 // A build travels in a link: the settings, deflated and base64url-encoded
-const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry'];
+const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry', 'bank', 'lockerDoors'];
 async function encodeBuild(s) {
   const cfg = {};
   SHARE_KEYS.forEach((k) => { if (s[k] !== undefined && s[k] !== null) cfg[k] = s[k]; });
@@ -243,7 +243,7 @@ function Questions({ s, set, finish, home }) {
   const pick = (patch, n) => { set(patch); setBlink(JSON.stringify(patch)); setTimeout(() => { setBlink(null); go(n); }, 380); };
   const soonPage = (id) => { setBlink(id); setTimeout(() => { setBlink(null); set({ stage: 'soon', soon: id }); }, 380); };
   // A permanent pantry skips the pop-up question
-  const pickUse = (u) => (u.soon ? (set({ use: u.id }), soonPage(u.id)) : u.id === 'standing' ? pick({ use: u.id, popup: null }, 3) : pick({ use: u.id }, 2));
+  const pickUse = (u) => (u.soon ? (set({ use: u.id }), soonPage(u.id)) : u.id === 'standing' || u.id === 'pickup' ? pick({ use: u.id, popup: null }, 3) : pick({ use: u.id }, 2));
   const talkPage = (id) => { setBlink(id); setTimeout(() => { setBlink(null); set({ stage: 'talk', popup: id }); }, 380); };
   const pickPopup = (p) => (p.talk ? (set({ popup: p.id }), talkPage(p.id)) : p.soon ? (set({ popup: p.id }), soonPage(p.id)) : pick({ popup: p.id }, 3));
   useEffect(() => {
@@ -272,7 +272,7 @@ function Questions({ s, set, finish, home }) {
       <div className="form-top">
         <Logo />
         <span className="step">
-          <button className="link back" onClick={() => (s.q === 3 && s.use === 'standing' ? go(1) : s.q > 0 ? go(s.q - 1) : home())}><ArrowLeft size={16} /> Back</button>
+          <button className="link back" onClick={() => (s.q === 3 && s.use !== 'away' ? go(1) : s.q > 0 ? go(s.q - 1) : home())}><ArrowLeft size={16} /> Back</button>
           <span className="muted">{s.q + 1} of {Q_COUNT}</span>
         </span>
       </div>
@@ -310,7 +310,7 @@ function Questions({ s, set, finish, home }) {
               <h2 className="qt">Will you hold chilled food?</h2>
               <p className="qh">Chilled food is kept at 0 to 5 °C, with readings logged.</p>
               <div className="choices">
-                <Choice k="Y" illo={FRIDGE} title="Yes" line={s.use === 'standing' ? 'Adds a fridge bay to the shelving' : 'Adds a cool box to the cart'} on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
+                <Choice k="Y" illo={FRIDGE} title="Yes" line={s.use === 'standing' ? 'Adds a fridge bay to the shelving' : s.use === 'pickup' ? 'Adds a chilled locker column' : 'Adds a cool box to the cart'} on={s.fridge === true} pick={() => pick({ fridge: true }, 4)} />
                 <Choice k="N" illo={CUPBOARD} title="No" line="Shelf-stable food for now" on={s.fridge === false} pick={() => pick({ fridge: false }, 4)} />
               </div>
             </>
@@ -445,7 +445,7 @@ function ModuleMenu({ s, set, m, close, view, remove }) {
   const Icon = MOD_ICON[m.type];
   return (
     <div className="menu">
-      <div className="menu-h"><Icon size={18} /><strong>{MODULES[m.type].name}</strong><button className="ic" onClick={close} aria-label="Close"><X size={16} /></button></div>
+      <div className="menu-h"><Icon size={18} /><strong>{m.type === 'locker' ? 'Locker column' : MODULES[m.type].name}</strong><button className="ic" onClick={close} aria-label="Close"><X size={16} /></button></div>
       <div className="menu-types">
         {sp.allowed.map((t) => { const I = MOD_ICON[t]; return (
           <button key={t} className={m.type === t ? 'on' : ''} disabled={!canBe(t)} onClick={() => patch({ type: t })} title={MODULES[t].name}>
@@ -457,7 +457,7 @@ function ModuleMenu({ s, set, m, close, view, remove }) {
         <div className="seg sm">
           {[['display', 'Crates on tray'], ['open', 'Open tray']].map(([id, l]) => <button key={id} className={m.preset === id ? 'on' : ''} onClick={() => patch({ preset: id })}>{l}</button>)}
         </div>
-      ) : m.type === 'cart' ? <CartOptions s={s} m={m} patch={patch} /> : <p className="menu-note">{sp.allowed.some((t) => !canBe(t)) ? 'Wider modules don’t fit the room here. Move or turn the pantry on the room plan.' : 'No tray options for this module.'}</p>}
+      ) : m.type === 'cart' ? <CartOptions s={s} m={m} patch={patch} /> : m.type === 'locker' ? <LockerOptions s={s} m={m} patch={patch} /> : m.type === 'lockerhub' ? <p className="menu-note">The screen people use to open their locker, with a code or student card. Every bank needs one.</p> : <p className="menu-note">{sp.allowed.some((t) => !canBe(t)) ? 'Wider modules don’t fit the room here. Move or turn the pantry on the room plan.' : 'No tray options for this module.'}</p>}
       <div className="menu-actions">
         <button className="ic" onClick={() => move(-1)} disabled={idx === 0} aria-label="Move left" title="Move left"><ArrowLeft size={18} /></button>
         <button className="ic" onClick={() => move(1)} disabled={idx === s.modules.length - 1} aria-label="Move right" title="Move right"><ArrowRight size={18} /></button>
@@ -489,10 +489,29 @@ function CartOptions({ s, m, patch }) {
   );
 }
 
+// A locker column's doors, picked by size; each option shows its doors top to bottom
+function DoorStack({ doors }) {
+  return <span className="door-stack" aria-hidden="true">{doors.map((d, i) => <span key={i} className={d === 'screen' ? 'scr' : ''} style={{ flexGrow: d === 'screen' ? 3 : DOOR_SIZES[d].u }} />)}</span>;
+}
+function LockerOptions({ s, m, patch }) {
+  const cur = lockerCol(m, s.fridge);
+  const types = Object.entries(LOCKER_COLUMNS).filter(([, d]) => d.needs !== 'fridge' || s.fridge);
+  return (
+    <div className="locker-opts">
+      {types.map(([id, d]) => (
+        <button key={id} className={`locker-opt ${cur === id ? 'on' : ''}`} onClick={() => patch({ column: id })}>
+          <DoorStack doors={d.doors} />
+          <span className="t-text"><span className="kit-n">{d.name}</span><span className="small muted db">{d.line} · {euroExact(d.price)}</span></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function AddMenu({ s, set, side, close }) {
   const sp = space(s);
   const add = (type) => {
-    const m = { id: newId(), type, preset: 'display' };
+    const m = { id: newId(), type, preset: 'display', ...(type === 'locker' ? { column: 'mixed' } : {}) };
     const modules = side === 'left' ? [m, ...s.modules] : [...s.modules, m];
     const run = keepRun({ ...s, modules }, shiftForAdd(s.run, side, modW(type)));
     set({ modules, run });
@@ -536,12 +555,20 @@ function StylePanel({ s, set }) {
               </button>
             ))}
           </div>
+        ) : s.use === 'pickup' ? (
+          <p className="kit-spec"><span className="kit-illo"><Svg src={LOCKER} /></span><span><strong>Powder-coated steel</strong><span className="small muted db">Locker columns are made in one material, for indoors or under cover.</span></span></p>
         ) : (
           <p className="kit-spec"><span className="kit-illo"><Svg src={KIT_ILLO[kit.id]} /></span><span><strong>{kit.title}</strong><span className="small muted db">The pop-up kit comes in one material.</span></span></p>
         )}
       </section>
+      {s.use === 'pickup' && (
+        <section>
+          <h3>Doors</h3>
+          <div className="seg">{[['body', 'Body colour'], ['highlight', 'Highlight colour']].map(([id, l]) => <button key={id} className={(s.lockerDoors || 'body') === id ? 'on' : ''} onClick={() => set({ lockerDoors: id })}>{l}</button>)}</div>
+        </section>
+      )}
       <section>
-        <h3>Frame</h3>
+        <h3>{s.use === 'pickup' ? 'Body' : 'Frame'}</h3>
         <div className="seg">{kit.frames.map((f) => <button key={f} className={s.frame === f ? 'on' : ''} onClick={() => set({ frame: f })}>{f}</button>)}</div>
       </section>
       <section>
@@ -558,23 +585,39 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
   const move = (idx, d) => { const mods = [...s.modules]; const j = idx + d; if (j < 0 || j >= mods.length) return; [mods[idx], mods[j]] = [mods[j], mods[idx]]; set({ modules: mods }); };
   return (
     <div className="opts">
+      {s.use === 'pickup' ? (() => { const dc = doorCount(s.modules, s.fridge); return (
+        <>
+          <section>
+            <div className="stats">
+              <span><Rows4 size={16} /><strong>{dc.total}</strong> lockers</span>
+              <span className="small muted">{dc.S} small · {dc.M} medium · {dc.L} large</span>
+            </div>
+          </section>
+          <section>
+            <h3>Bank size</h3>
+            <div className="seg">{Object.entries(BANKS).map(([id, b]) => <button key={id} className={s.bank === id ? 'on' : ''} onClick={() => set({ bank: id, modules: lockerBank(id, s.fridge) })}>{b.name} · {b.cols.length + (s.fridge ? 1 : 0)}</button>)}</div>
+            <p className="small muted">Number of columns, with the screen in the middle. Tap a column to change its door sizes, or add one with +.</p>
+          </section>
+        </>
+      ); })() : (
       <section>
         <div className="stats">
           <span><LayoutGrid size={16} /><strong>{sum.area.toFixed(1)} m²</strong></span>
           <span><Box size={16} /><strong>{sum.spaces}</strong> crate spaces</span>
         </div>
       </section>
-      <section>
+      )}
+      {s.use !== 'pickup' && <section>
         <h3>Placement</h3>
         <p className="place-read">{{ wall: 'Against a wall', floating: 'Standing free', mobile: 'Moves on castors' }[s.placement]}</p>
         <p className="small muted">{s.use === 'away' ? 'A pop-up on castors, wheeled out for each session.' : 'Set by where it sits in the room. Move it in the Room section.'}</p>
-      </section>
+      </section>}
       <section>
         <h3>Modules, left to right</h3>
         {s.modules.length === 0 && <p className="small muted">Nothing here. Use Undo, or Start again.</p>}
         {s.modules.map((m, idx) => { const I = MOD_ICON[m.type]; return (
           <div key={m.id} className={`mrow ${selectedId === m.id ? 'sel' : ''}`}>
-            <button className="mrow-main" onClick={() => select(m.id)}><span className="ci sm"><I size={17} /></span><span>{MODULES[m.type].name}</span></button>
+            <button className="mrow-main" onClick={() => select(m.id)}><span className="ci sm"><I size={17} /></span><span>{m.type === 'locker' ? LOCKER_COLUMNS[lockerCol(m, s.fridge)].name : MODULES[m.type].name}</span></button>
             <button className="ic" onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="Move left"><ArrowLeft size={16} /></button>
             <button className="ic" onClick={() => move(idx, 1)} disabled={idx === s.modules.length - 1} aria-label="Move right"><ArrowRight size={16} /></button>
             <button className="ic danger" onClick={() => remove(m.id)} aria-label={`Remove ${MODULES[m.type].name}`}><Trash2 size={16} /></button>
@@ -590,9 +633,18 @@ function FittingsPanel({ s, set }) {
   return (
     <div className="opts">
       <section>
-        <Toggle icon={CircleDot} label="Castors" on={s.castors} set={(v) => set({ castors: v })} note={`${s.use === 'away' ? 'On by default for a pop-up. ' : ''}${euroExact(PRICE.castors)} per unit. Carts always have castors.`} />
+        {s.use !== 'pickup' && <Toggle icon={CircleDot} label="Castors" on={s.castors} set={(v) => set({ castors: v })} note={`${s.use === 'away' ? 'On by default for a pop-up. ' : ''}${euroExact(PRICE.castors)} per unit. Carts always have castors.`} />}
+        {s.use === 'pickup' ? (
+          <>
+            <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`LED light under the canopy of each column · ${euroExact(PRICE.lockerLights)} each. Runs off the bank's own supply.`} />
+            <Toggle icon={Signpost} label="Canopy in highlight colour" on={s.signs} set={(v) => set({ signs: v })} note={`Plain canopy board along the top · ${euroExact(PRICE.sign)} per column`} />
+          </>
+        ) : (
+          <>
         <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`LED strip under the top of each bay and cart · ${euroExact(PRICE.lights)} each. Carts run on a rechargeable battery; bays need a socket.`} />
         <Toggle icon={Signpost} label="Signs" on={s.signs} set={(v) => set({ signs: v })} note={`Plain sign board in the highlight colour · ${euroExact(PRICE.sign)} each`} />
+          </>
+        )}
       </section>
     </div>
   );
@@ -702,7 +754,7 @@ function SetupPanel({ s, set, setChilled, changeType }) {
       </div>
       <div className="setup-row pt">
         <span className="setup-l">Pantry</span>
-        <span className="setup-v"><UI size={15} /> {s.use === 'away' ? 'Pop-up cart' : 'Permanent'}</span>
+        <span className="setup-v"><UI size={15} /> {s.use === 'away' ? 'Pop-up cart' : s.use === 'pickup' ? 'Pick-up lockers' : 'Permanent'}</span>
         <button className="ic sm" onClick={() => setConfirm(!confirm)} aria-expanded={confirm} aria-label="Change pantry type" title="Change pantry type"><Pencil size={14} /></button>
       </div>
       {confirm && (
@@ -852,7 +904,7 @@ function QuoteAccordions({ s, first = 'parts' }) {
                 <div><dt>Kit</dt><dd>{KITS.find((k) => k.id === s.kit).title}, {s.frame.toLowerCase()} frame, {HIGHLIGHTS.find((h) => h.id === s.highlight).name.toLowerCase()} highlight</dd></div>
                 {s.role && <div><dt>Asked by</dt><dd>{ROLES.find((r) => r.id === s.role).title}</dd></div>}
                 <div><dt>Use</dt><dd><span className="lvl"><UI size={15} /> {USES.find((u) => u.id === s.use).title}{s.use === 'away' && s.popup === 'cart' ? ' cart, on castors' : ''}</span></dd></div>
-                {s.use !== 'away' && <div><dt>Room</dt><dd>{s.room.w / 1000} × {s.room.h / 1000} m, {{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}</dd></div>}
+                {s.use === 'standing' && <div><dt>Room</dt><dd>{s.room.w / 1000} × {s.room.h / 1000} m, {{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}</dd></div>}
                 <div><dt>Crates</dt><dd>Space for {sum.spaces}, {sum.supplied ? `${sum.supplied} supplied` : 'none supplied'}<span className="mm">Add crates on the extras page.</span></dd></div>
                 <div><dt>First build</dt><dd>{bt.label}<span className="mm">Estimate. Later builds are quicker.</span></dd></div>
               </dl>
@@ -1015,7 +1067,7 @@ export default function App() {
       const run = use === 'away'
         ? { x: snap((room.w - len) / 2), y: snap((room.h - 700) / 2), rot: 0 }
         : { x: snap((room.w - len) / 2), y: 0, rot: 0 };
-      const next = { ...st, use, room, kit: POPUP_KIT, fridge: !!st.fridge, modules, accessories: startExtras({ use, fridge: st.fridge }), castors: use === 'away', shapes: [], section: use === 'standing' ? 'room' : 'colour', visited: [] };
+      const next = { ...st, use, room, kit: POPUP_KIT, fridge: !!st.fridge, modules, accessories: startExtras({ use, fridge: st.fridge }), castors: use === 'away', bank: use === 'pickup' ? 'medium' : undefined, lights: use === 'pickup' ? true : st.lights, shapes: [], section: use === 'standing' ? 'room' : 'colour', visited: [] };
       return { ...next, run: keepRun(next, run) };
     });
     setView(raw.use === 'standing' ? 'room' : '3d');
@@ -1051,6 +1103,12 @@ export default function App() {
       if (p.use === 'standing') {
         if (v && !modules.some((m) => m.type === 'fridge')) modules = [...modules, { id: newId(), type: 'fridge', preset: 'display' }];
         if (!v) modules = modules.filter((m) => m.type !== 'fridge');
+      } else if (p.use === 'pickup') {
+        if (v && !modules.some((m) => m.type === 'locker' && m.column === 'chilled')) {
+          const at = modules.findIndex((m) => m.type === 'lockerhub') + 1;
+          modules = [...modules.slice(0, at), { id: newId(), type: 'locker', preset: 'display', column: 'chilled' }, ...modules.slice(at)];
+        }
+        if (!v) modules = modules.filter((m) => !(m.type === 'locker' && m.column === 'chilled'));
       } else if (v) {
         modules = modules.map((m) => (m.type === 'cart' && !(m.sections || []).includes('chilled') ? { ...m, sections: cartSpec(m, true).sections.map((x, i) => (i === 2 ? 'chilled' : x)) } : m));
       }
@@ -1058,7 +1116,7 @@ export default function App() {
       return { ...next, run: keepRun(next) };
     });
     clearTimeout(toastT.current);
-    setToast({ text: v ? (s.use === 'away' ? 'Cool box and chilled section added' : 'Fridge bay added') : (s.use === 'away' ? 'Cool box removed' : 'Fridge bay removed'), undo: () => { setChilled(!v); setToast(null); } });
+    setToast({ text: s.use === 'pickup' ? (v ? 'Chilled locker column added' : 'Chilled locker column removed') : v ? (s.use === 'away' ? 'Cool box and chilled section added' : 'Fridge bay added') : (s.use === 'away' ? 'Cool box removed' : 'Fridge bay removed'), undo: () => { setChilled(!v); setToast(null); } });
     toastT.current = setTimeout(() => setToast(null), 6000);
   };
   const selected = s.modules.find((m) => m.id === selectedId);
@@ -1198,9 +1256,9 @@ export default function App() {
     </div>
   );
   const spaceChip = (
-    <span className={`space ${(sp.f.over && s.use !== 'away') || sp.f.hit ? 'warn' : ''}`} role="status">
+    <span className={`space ${(sp.f.over && s.use === 'standing') || sp.f.hit ? 'warn' : ''}`} role="status">
       <Ruler size={15} />
-      {s.use === 'away' ? <span><strong>{fmtM(sp.f.used / 1000)}</strong> long</span>
+      {s.use !== 'standing' ? <span><strong>{fmtM(sp.f.used / 1000)}</strong> long</span>
         : sp.f.over ? <span><strong>{fmtM(sp.f.used / 1000)}</strong> won't fit {fmtM(sp.f.axis / 1000)}</span>
         : <span><strong>{fmtM(sp.f.used / 1000)}</strong> of {fmtM(sp.f.axis / 1000)}<span className="hide-sm"> wall</span></span>}
       {sp.f.hit && <span className="space-hit">Overlaps a shape</span>}

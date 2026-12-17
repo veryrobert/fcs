@@ -16,7 +16,7 @@ const MAT = {
 };
 import * as THREE from 'three';
 import { woodTextures, woodFor, woodBoxGeometry, TEXM } from './textures.js';
-import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CART, cartSpec, cratesOf } from './data.js';
+import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CART, LOCKER, LOCKER_COLUMNS, DOOR_SIZES, HUB_DOORS, cartSpec, cratesOf, lockerCol } from './data.js';
 
 const K = 0.001;
 const INK = '#1d2b44';
@@ -341,18 +341,108 @@ function Drawers({ W, frame, hl, n = 3 }) {
   );
 }
 
+// ---- Pick-up lockers: powder-coated steel columns with doors in three sizes ----
+const LOCKER_BODY = { Natural: '#c4c8cd', White: '#f1f1ee', Charcoal: '#3a3d42' };
+function Screen({ x, y, z, w, h }) {
+  const { lines } = useContext(Look);
+  const glow = lines ? 0 : 1;
+  // A simple start screen: a header bar and three big buttons, lit from behind
+  return (
+    <group>
+      <B x={x} y={y} z={z} w={w} h={h} d={0.012} color="#14171c" kind="coat" />
+      <mesh position={[x + w / 2, y + h / 2, z + 0.0125]}>
+        <planeGeometry args={[w - 0.03, h - 0.03]} />
+        <meshStandardMaterial color="#0f2343" emissive="#1b3f78" emissiveIntensity={0.9 * glow} roughness={0.15} metalness={0.1} />
+      </mesh>
+      {[0.78, 0.55, 0.36, 0.17].map((f, i) => (
+        <mesh key={i} position={[x + w / 2, y + h * f, z + 0.0135]}>
+          <planeGeometry args={[i === 0 ? w - 0.06 : w - 0.1, i === 0 ? 0.035 : 0.06]} />
+          <meshStandardMaterial color={i === 0 ? '#ffffff' : '#cfe0fa'} emissive={i === 0 ? '#ffffff' : '#9ec2f5'} emissiveIntensity={0.6 * glow} roughness={0.3} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+function LockerDoor({ x, y, w, h, z, size, color, chilled, n }) {
+  const { lines } = useContext(Look);
+  const d = chilled ? 0.03 : 0.02;
+  return (
+    <group>
+      <B x={x} y={y} z={z} w={w} h={h} d={d} color={color} kind="coat" />
+      {/* electronic lock with a status light, and a plain number plate */}
+      <B x={x + w - 0.05} y={y + h / 2 - 0.035} z={z + d} w={0.026} h={0.07} d={0.006} color="#2a2d32" kind="coat" edges={false} />
+      <mesh position={[x + w - 0.037, y + h / 2 + 0.02, z + d + 0.0065]}>
+        <circleGeometry args={[0.005, 16]} />
+        <meshStandardMaterial color="#47d17a" emissive="#47d17a" emissiveIntensity={lines ? 0 : 1.6} />
+      </mesh>
+      <B x={x + 0.035} y={y + h - (size === 'S' ? 0.07 : 0.085)} z={z + d} w={0.07} h={0.04} d={0.003} color={chilled ? '#d6e6f7' : '#f6f6f3'} kind="paint" edges={false} />
+      {/* large doors get vent slots, chilled doors an insulated seal line */}
+      {size === 'L' && !chilled && [0, 1, 2, 3].map((i) => <B key={i} x={x + w / 2 - 0.12} y={y + h - 0.16 - i * 0.025} z={z + d} w={0.24} h={0.008} d={0.002} color="#2a2d32" kind="coat" edges={false} />)}
+      {chilled && <B x={x + 0.012} y={y + 0.012} z={z + d} w={0.008} h={h - 0.024} d={0.002} color="#8fb6e3" kind="paint" edges={false} />}
+    </group>
+  );
+}
+function Locker({ s, m, hub }) {
+  const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
+  const body = LOCKER_BODY[s.frame] || LOCKER_BODY.Natural;
+  const hlDoors = s.lockerDoors === 'highlight';
+  const doorCol = hlDoors ? hl : body;
+  // With doors in the highlight colour, the canopy and screen panel stay in the body colour
+  const accent = hlDoors ? body : hl;
+  const col = hub ? null : lockerCol(m, s.fridge);
+  const chilled = col === 'chilled';
+  const doors = hub ? HUB_DOORS : LOCKER_COLUMNS[col].doors;
+  const W = CELL * K, Dd = LOCKER.D * K, z0 = D - Dd - 0.02, zf = z0 + Dd;
+  const t = 0.014, pl = LOCKER.plinth * K, u = LOCKER.unit * K, top = pl + LOCKER.units * u, H = MODULES.locker.h * K;
+  const g = 0.004;
+  let y = top;
+  const parts = doors.map((dz, i) => {
+    const hgt = (dz === 'screen' ? 3 : DOOR_SIZES[dz].u) * u;
+    y -= hgt;
+    const yy = y;
+    if (dz === 'screen') {
+      return (
+        <group key={i}>
+          <B x={t + g} y={yy + g} z={zf - 0.02} w={W - 2 * t - 2 * g} h={hgt - 2 * g} d={0.02} color={accent} kind="coat" />
+          <Screen x={W / 2 - 0.17} y={yy + 0.14} z={zf} w={0.34} h={0.42} />
+          {/* code and card reader under the screen */}
+          <B x={W / 2 - 0.05} y={yy + 0.04} z={zf} w={0.1} h={0.07} d={0.02} color="#14171c" kind="coat" />
+          <mesh position={[W / 2, yy + 0.075, zf + 0.0205]}><planeGeometry args={[0.06, 0.035]} /><meshStandardMaterial color="#3a0b0b" emissive="#e0302a" emissiveIntensity={0.5} /></mesh>
+        </group>
+      );
+    }
+    return <LockerDoor key={i} n={i} x={t + g} y={yy + g} w={W - 2 * t - 2 * g} h={hgt - 2 * g} z={zf - (chilled ? 0.03 : 0.02)} size={dz} color={chilled && s.lockerDoors !== 'highlight' ? '#eef2f6' : doorCol} chilled={chilled} />;
+  });
+  return (
+    <group>
+      {/* plinth with levelling feet, set back from the doors */}
+      <B x={0.02} y={0} z={z0 + 0.02} w={W - 0.04} h={pl} d={Dd - 0.06} color="#2f3236" kind="coat" />
+      {/* carcass: sides, back, a shelf behind each door line, and the canopy */}
+      <B x={0} y={pl} z={z0} w={t} h={top - pl} d={Dd} color={body} kind="coat" />
+      <B x={W - t} y={pl} z={z0} w={t} h={top - pl} d={Dd} color={body} kind="coat" />
+      <B x={t} y={pl} z={z0} w={W - 2 * t} h={top - pl} d={t} color={body} kind="coat" />
+      <B x={t} y={pl} z={z0} w={W - 2 * t} h={t} d={Dd - 0.02} color={body} kind="coat" />
+      {parts}
+      <B x={-0.002} y={top} z={z0} w={W + 0.004} h={H - top} d={Dd + 0.03} color={s.signs ? accent : body} kind="coat" />
+      {chilled && [0, 1, 2, 3, 4, 5].map((i) => <B key={i} x={0.08 + i * 0.085} y={top + 0.035} z={zf + 0.03} w={0.05} h={H - top - 0.07} d={0.003} color="#1d2024" kind="coat" edges={false} />)}
+      {s.lights && <LedStrip x={0.04} y={top - 0.012} z={zf + 0.005} w={W - 0.08} glow={0.25} />}
+    </group>
+  );
+}
+
 export function ModuleBody({ m, s, selected, fill }) {
   const def = MODULES[m.type];
   const W = def.cells * CELL * K;
   const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
   const frame = (FRAME_HEX[s.frame] || FRAME_HEX.Natural)[s.kit] || FRAME_HEX.Natural[s.kit];
-  const castors = (s.castors || s.placement === 'mobile') && m.type !== 'cart';
+  const castors = (s.castors || s.placement === 'mobile') && !['cart', 'locker', 'lockerhub'].includes(m.type);
   const lift = castors && m.type !== 'gap' ? 0.125 : 0;
   const fk = s.kit === 'osb' || s.kit === 'ply' ? 'wood' : s.frame === 'Natural' ? 'metal' : 'coat';
   let body = null;
   if (['high', 'low', 'counter'].includes(m.type)) body = <Bay type={m.type} kit={s.kit} W={W} frame={frame} hl={hl} lights={s.lights} signs={s.signs} preset={m.preset} fk={fk} />;
   else if (m.type === 'fridge') body = <Fridge W={W} />;
   else if (m.type === 'cart') body = <Cart s={s} m={m} />;
+  else if (m.type === 'locker' || m.type === 'lockerhub') body = <Locker s={s} m={m} hub={m.type === 'lockerhub'} />;
   else if (m.type === 'drawer') body = <Drawers W={W} frame={['hoop', 'grid', 'alply'].includes(s.kit) ? frame : '#ecebe7'} hl={hl} n={4} />;
   const f = fill ? { s: fill.s, d: fill.d } : null;
   return (

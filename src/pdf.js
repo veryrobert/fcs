@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
-import { CELL, DEPTH, MODULES, KITS, HIGHLIGHTS, USES, ROLES, CART } from './data.js';
-import { summarise, partsFor, euro, euroExact, fmtM, buildTime, planRects, runBox, modW } from './model.js';
+import { CELL, DEPTH, MODULES, KITS, HIGHLIGHTS, USES, ROLES, CART, LOCKER, LOCKER_COLUMNS, HUB_DOORS, DOOR_SIZES, lockerCol } from './data.js';
+import { summarise, partsFor, euro, euroExact, fmtM, buildTime, planRects, runBox, modW, doorCount } from './model.js';
 
 const W = 297, H = 167;
 
@@ -13,7 +13,7 @@ function head(doc, title, page, s) {
   doc.setTextColor(110);
   const cols = [
     ['Pantry', s.name || 'Campus pantry'],
-    ['Kit', KITS.find((k) => k.id === s.kit).title],
+    ['Kit', s.use === 'pickup' ? 'Powder-coated steel lockers' : KITS.find((k) => k.id === s.kit).title],
     ['Use', USES.find((u) => u.id === s.use).title],
   ];
   cols.forEach(([k, v], i) => { doc.setTextColor(34); doc.text(k, 140 + i * 42, 16); doc.setTextColor(110); const fit = doc.splitTextToSize(v, 38); doc.text(fit.length > 1 ? `${fit[0].replace(/\s+\S*$/, '')}…` : fit[0], 140 + i * 42, 21); });
@@ -42,12 +42,16 @@ export function buildQuote(s, snapshot) {
   const facts = [
     ['Run', `${fmtM(sum.length)} long, ${sum.area.toFixed(1)} square metres of floor`],
     ...(s.role ? [['Asked by', ROLES.find((r) => r.id === s.role).title]] : []),
-    s.use === 'away'
+    s.use === 'pickup'
+      ? ['Use', 'Pick-up pantry, a bank of lockers with a screen']
+      : s.use === 'away'
       ? ['Use', `Pop-up ${s.popup === 'cart' ? 'cart' : ''}, on castors`.replace('  ', ' ')]
       : ['Room', `${s.room.w / 1000} × ${s.room.h / 1000} m, ${{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}`],
-    ['Kit', `${kit.title}, ${s.frame.toLowerCase()} frame`],
+    ['Kit', s.use === 'pickup' ? `Powder-coated steel, ${s.frame.toLowerCase()} body` : `${kit.title}, ${s.frame.toLowerCase()} frame`],
     ['Highlight', hl.name],
-    ['Crates', `Space for ${sum.spaces}, ${sum.supplied || 'none'} supplied`],
+    s.use === 'pickup'
+      ? (() => { const dc = doorCount(s.modules, s.fridge); return ['Lockers', `${dc.total}: ${dc.S} small, ${dc.M} medium, ${dc.L} large`]; })()
+      : ['Crates', `Space for ${sum.spaces}, ${sum.supplied || 'none'} supplied`],
     ['Estimate', `${euro(sum.low)}–${euro(sum.high).slice(1)}`],
     ['First build', `${buildTime(s).label}, estimate`],
   ];
@@ -72,6 +76,12 @@ export function buildQuote(s, snapshot) {
     const h = (MODULES[m.type].h + (((s.castors || s.placement === 'mobile') && m.type !== 'gap') || m.type === 'cart' ? 125 : 0)) * sc;
     if (m.type !== 'gap') {
       doc.rect(x, fy - h, w, h);
+      if (m.type === 'locker' || m.type === 'lockerhub') {
+        const doors = m.type === 'lockerhub' ? HUB_DOORS : LOCKER_COLUMNS[lockerCol(m, s.fridge)].doors;
+        let y = fy - (LOCKER.plinth + LOCKER.units * LOCKER.unit) * sc;
+        doc.rect(x, fy - h, w, LOCKER.head * sc);
+        for (const d of doors) { const dh = (d === 'screen' ? 3 : DOOR_SIZES[d].u) * LOCKER.unit * sc; if (d === 'screen') { doc.setDrawColor(hl.hex); doc.rect(x + w / 2 - 3, y + 2, 6, dh - 6); doc.setDrawColor(40); } doc.rect(x + 0.6, y + 0.3, w - 1.2, dh - 0.6); y += dh; }
+      }
       if (['high', 'low'].includes(m.type)) {
         doc.setDrawColor(hl.hex); doc.rect(x + 1, fy - h + 3, w - 2, 2); doc.setDrawColor(40);
       }

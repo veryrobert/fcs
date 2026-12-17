@@ -1,4 +1,4 @@
-import { CELL, DEPTH, MODULES, PRESETS, PRICE, ACCESSORIES, KITS, CART_SECTIONS, CART_ADDONS, cartSpec, cratesOf } from './data.js';
+import { CELL, DEPTH, MODULES, PRESETS, PRICE, ACCESSORIES, KITS, CART_SECTIONS, CART_ADDONS, LOCKER_COLUMNS, DOOR_SIZES, cartSpec, cratesOf, lockerCol, lockerDoors } from './data.js';
 
 const GRID = 100;
 export const snap = (v) => Math.round(v / GRID) * GRID;
@@ -39,6 +39,7 @@ export const runLen = (mods) => mods.reduce((t, m) => t + modW(m.type), 0);
 export function layoutFor(use, wallMm, chilled) {
   const mk = (type) => ({ id: newId(), type, preset: 'display' });
   if (use === 'away') return [mk('cart')];
+  if (use === 'pickup') return lockerBank('medium', chilled);
   const n = Math.min(9, Math.floor((wallMm - 100) / CELL));
   const r = n - (chilled ? 1 : 0);
   const bays = Math.max(0, Math.min(4, Math.floor(r / 2)));
@@ -51,7 +52,25 @@ export function layoutFor(use, wallMm, chilled) {
   return out;
 }
 
-// ---- Where the run sits on the room plan (all mm). rot 0: along the top, fronts facing into the room ----
+// A locker bank in three sizes: columns left to right around the screen column
+export const BANKS = {
+  small: { name: 'Small', cols: ['large', 'hub', 'small'] },
+  medium: { name: 'Medium', cols: ['large', 'mixed', 'hub', 'small', 'medium'] },
+  large: { name: 'Large', cols: ['large', 'large', 'mixed', 'hub', 'small', 'small', 'medium'] },
+};
+export function lockerBank(size, chilled) {
+  const cols = [...BANKS[size].cols];
+  if (chilled) cols.splice(cols.indexOf('hub') + 1, 0, 'chilled');
+  return cols.map((c) => (c === 'hub' ? { id: newId(), type: 'lockerhub', preset: 'display' } : { id: newId(), type: 'locker', preset: 'display', column: c }));
+}
+// How many doors of each size a bank has
+export function doorCount(mods, fridge) {
+  const n = { S: 0, M: 0, L: 0 };
+  for (const m of mods) for (const d of lockerDoors(m, fridge)) n[d] += 1;
+  return { ...n, total: n.S + n.M + n.L };
+}
+
+// Where the run sits on the room plan (all mm). rot 0: along the top, fronts facing into the room ----
 export function runBox(s) {
   const len = runLen(s.modules), d = DEPTH;
   const along = s.run.rot % 180 === 0;
@@ -118,21 +137,29 @@ export function summarise(s) {
   const lines = [];
   const bays = mods.filter((m) => ['high', 'low', 'counter'].includes(m.type));
   const count = (t) => mods.filter((m) => m.type === t).length * runs;
-  for (const t of ['cart', 'high', 'low', 'counter', 'fridge', 'drawer']) {
+  const lockers = mods.filter((m) => m.type === 'locker');
+  for (const c of Object.keys(LOCKER_COLUMNS)) {
+    const n = lockers.filter((m) => lockerCol(m, s.fridge) === c).length * runs;
+    const d = LOCKER_COLUMNS[c];
+    if (n) lines.push({ group: 'Modules', name: `Locker column, ${d.name.toLowerCase()}, powder-coated steel`, qty: n, unit: d.price, total: d.price * n });
+  }
+  for (const t of ['lockerhub', 'cart', 'high', 'low', 'counter', 'fridge', 'drawer']) {
     const n = count(t);
     if (!n) continue;
     const unit = PRICE.module(t, s.kit);
-    lines.push({ group: 'Modules', name: `${MODULES[t].name}, ${t === 'fridge' ? 'plug-in fridge on plinth' : t === 'cart' ? 'aluminium and birch, on castors' : kitName}`, qty: n, unit, total: unit * n });
+    lines.push({ group: 'Modules', name: `${MODULES[t].name}, ${t === 'fridge' ? 'plug-in fridge on plinth' : t === 'cart' ? 'aluminium and birch, on castors' : t === 'lockerhub' ? 'touchscreen, code reader and locker software' : kitName}`, qty: n, unit, total: unit * n });
   }
   const carts = mods.filter((m) => m.type === 'cart').map((m) => cartSpec(m, s.fridge));
   const nShelves = carts.filter((c) => c.shelves).length, nHandles = carts.filter((c) => c.handle).length;
   if (nShelves) lines.push({ group: 'Options', name: 'Fold-out side shelves, pair', qty: nShelves, unit: CART_ADDONS.shelves, total: CART_ADDONS.shelves * nShelves });
   if (nHandles) lines.push({ group: 'Options', name: 'Push handle', qty: nHandles, unit: CART_ADDONS.handle, total: CART_ADDONS.handle * nHandles });
-  const nMods = mods.filter((m) => m.type !== 'gap' && m.type !== 'cart').length * runs;
+  const nMods = s.use === 'pickup' ? 0 : mods.filter((m) => m.type !== 'gap' && m.type !== 'cart').length * runs;
   if (castors && nMods) lines.push({ group: 'Options', name: 'Castor set, 4 wheels, 2 braked', qty: nMods, unit: PRICE.castors, total: PRICE.castors * nMods });
   const lightBays = mods.filter((m) => ['high', 'low', 'counter', 'cart'].includes(m.type)).length * runs;
   if (s.lights && lightBays) lines.push({ group: 'Options', name: 'LED strip under the top', qty: lightBays, unit: PRICE.lights, total: PRICE.lights * lightBays });
-  const signed = bays.length + mods.filter((m) => m.type === 'cart').length;
+  const cols = mods.filter((m) => m.type === 'locker' || m.type === 'lockerhub').length * runs;
+  if (s.lights && cols) lines.push({ group: 'Options', name: 'LED light under the locker canopy', qty: cols, unit: PRICE.lockerLights, total: PRICE.lockerLights * cols });
+  const signed = bays.length + mods.filter((m) => m.type === 'cart').length + cols;
   if (s.signs && signed) lines.push({ group: 'Options', name: 'Sign board in highlight colour', qty: signed * runs, unit: PRICE.sign, total: PRICE.sign * signed * runs });
   const hasFridge = mods.some((x) => x.type === 'fridge');
   for (const a of ACCESSORIES) {
@@ -180,16 +207,27 @@ export function partsFor(type, kit, m, fridge, sign) {
       if (sign) out.push(['Sign board, front, in highlight colour', 1]);
       return out;
     }
+    case 'locker': {
+      const c = LOCKER_COLUMNS[lockerCol(m || {}, fridge)];
+      const n = (k) => c.doors.filter((d) => d === k).length;
+      const out = [['Locker carcass, powder-coated steel, 660 × 600 × 1850', 1]];
+      for (const k of ['S', 'M', 'L']) if (n(k)) out.push([`${DOOR_SIZES[k].name} door, ${DOOR_SIZES[k].u * 200 - 10} mm high, with electronic lock`, n(k)]);
+      if (c.needs === 'fridge') out.push(['Cooling unit in the canopy, with temperature logger', 1], ['Insulated door liners', c.doors.length]);
+      out.push(['Plinth with levelling feet', 1]);
+      if (sign) out.push(['Canopy board in highlight colour', 1]);
+      return out;
+    }
+    case 'lockerhub': return [['Control column, powder-coated steel, 660 × 600 × 1850', 1], ['Touchscreen, 15 inch, outdoor bright', 1], ['QR and student card reader', 1], ['Small door with electronic lock', 3], ['Medium door with electronic lock', 1], ['Locker controller and 4G router', 1], ['Plinth with levelling feet', 1], ...(sign ? [['Canopy board in highlight colour', 1]] : [])];
     case 'drawer': return [['Drawer shell, folded steel 660 × 460 × 260', 4], ['Drawer with rolled pull', 4], ['Top tray', 1], ['Plinth', 1]];
     default: return [];
   }
 }
 
 // First-build estimate from the layout. Sample figures.
-const BUILD_MIN = { high: 45, low: 35, counter: 30, fridge: 20, drawer: 25, gap: 0, cart: 10 };
+const BUILD_MIN = { high: 45, low: 35, counter: 30, fridge: 20, drawer: 25, gap: 0, cart: 10, locker: 40, lockerhub: 60 };
 export function buildTime(s) {
   const mods = s.modules.filter((x) => x.type !== 'gap');
-  const tall = mods.some((x) => ['high', 'counter'].includes(x.type));
+  const tall = mods.some((x) => ['high', 'counter', 'locker', 'lockerhub'].includes(x.type));
   const bays = mods.filter((x) => ['high', 'low', 'counter'].includes(x.type)).length;
   const crew = Math.min(4, (tall || bays > 1 ? 2 : 1) + (bays > 3 ? 1 : 0));
   const work = 15 + mods.reduce((t, x) => t + BUILD_MIN[x.type], 0);

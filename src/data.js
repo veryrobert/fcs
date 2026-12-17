@@ -42,6 +42,26 @@ export function cartSpec(m, fridge) {
   return { sections, shelves: m.shelves ?? true, handle: m.handle ?? true };
 }
 
+// The pick-up pantry: a bank of steel locker columns, like a parcel locker for food.
+// Each column has 8 door units of 200 mm: small doors are 1 unit (a bag), medium 2 (a few bags), large 4 (a crate).
+export const LOCKER = { D: 600, plinth: 100, unit: 200, units: 8, head: 150 }; // mm
+export const DOOR_SIZES = { S: { name: 'Small', u: 1, line: 'One bag' }, M: { name: 'Medium', u: 2, line: 'Two or three bags' }, L: { name: 'Large', u: 4, line: 'A full crate' } };
+export const LOCKER_COLUMNS = {
+  small: { name: 'Small doors', line: 'Eight small doors, one bag each', doors: ['S', 'S', 'S', 'S', 'S', 'S', 'S', 'S'], price: 1150 },
+  medium: { name: 'Medium doors', line: 'Four medium doors', doors: ['M', 'M', 'M', 'M'], price: 1050 },
+  large: { name: 'Large doors', line: 'Two large doors, a crate each', doors: ['L', 'L'], price: 950 },
+  mixed: { name: 'Mixed sizes', line: 'Two small, a medium and a large', doors: ['S', 'S', 'M', 'L'], price: 1050 },
+  chilled: { name: 'Chilled', line: 'Four medium doors kept at 0 to 5 °C', doors: ['M', 'M', 'M', 'M'], price: 2650, needs: 'fridge' },
+};
+// The control column: touchscreen and code reader, with small doors above and doors below
+export const HUB_DOORS = ['S', 'S', 'screen', 'M', 'S'];
+export const lockerCol = (m, fridge) => { const c = m.column || 'mixed'; return !fridge && c === 'chilled' ? 'medium' : c; };
+// Doors (S, M, L) in one locker module
+export function lockerDoors(m, fridge) {
+  const doors = m.type === 'lockerhub' ? HUB_DOORS : m.type === 'locker' ? LOCKER_COLUMNS[lockerCol(m, fridge)].doors : [];
+  return doors.filter((d) => d !== 'screen');
+}
+
 export const MODULES = {
   high: { name: 'High bay', cells: 2, h: 1800, line: 'Stock, crate rails, open shelf, angled tray' },
   low: { name: 'Low bay', cells: 2, h: 1200, line: 'Display within seated reach' },
@@ -50,13 +70,15 @@ export const MODULES = {
   drawer: { name: 'Drawer tower', cells: 1, h: 1200, line: 'Steel drawers, one crate each' },
   gap: { name: 'Gap', cells: 1, h: 0, line: 'Space for a bin, a door or a chair' },
   cart: { name: 'Cart', cells: CART.W / 660, h: 765, d: CART.D, line: 'Crate drawers, a lockable store and a flat worktop, on castors' },
+  locker: { name: 'Locker column', cells: 1, h: 1850, d: LOCKER.D, line: 'Steel locker doors with electronic locks' },
+  lockerhub: { name: 'Screen column', cells: 1, h: 1850, d: LOCKER.D, line: 'Touchscreen and code reader, with a few doors' },
 };
 
 // How the pantry is used decides which modules it starts from and can use
 export const USES = [
   { id: 'away', title: 'Pop-up', line: 'Carts on castors, set up each session.', types: ['cart', 'low', 'counter', 'drawer'] },
   { id: 'standing', title: 'Permanent', line: 'Shelving that stays in place.', types: ['high', 'low', 'counter', 'fridge', 'drawer', 'gap', 'cart'] },
-  { id: 'pickup', title: 'Pick-up', line: 'No staff. Food is collected from lockers.', types: [], soon: true },
+  { id: 'pickup', title: 'Pick-up', line: 'No staff. Food is collected from lockers.', types: ['locker', 'lockerhub'] },
 ];
 
 export const ROLES = [
@@ -103,12 +125,13 @@ export const ACCESSORIES = [
 ];
 
 const KIT_FACTOR = { alply: 1.1, hoop: 1, grid: 1.2, osb: 0.6, ply: 0.8 };
-const BASE = { high: 420, low: 320, counter: 280, fridge: 690, drawer: 380, gap: 0, cart: 640 };
+const BASE = { high: 420, low: 320, counter: 280, fridge: 690, drawer: 380, gap: 0, cart: 640, lockerhub: 3400 };
 // Cart add-ons, per cart
 export const CART_ADDONS = { shelves: 70, handle: 35 };
 
 export const PRICE = {
-  module: (type, kit) => (type === 'fridge' ? BASE.fridge : Math.round(BASE[type] * (KIT_FACTOR[kit] ?? 1))),
+  module: (type, kit) => (type === 'fridge' || type === 'lockerhub' ? BASE[type] : Math.round(BASE[type] * (KIT_FACTOR[kit] ?? 1))),
+  lockerLights: 30,
   castors: 60,
   lights: 45,
   sign: 40,
@@ -125,6 +148,8 @@ export const CRATES = {
   fridge: [0, 0],
   gap: [0, 0],
   cart: [6, 0],
+  locker: [0, 0],
+  lockerhub: [0, 0],
 };
 
 // Crates (stock, display) held by one module, following the cart's sections
