@@ -5,7 +5,7 @@ import {
   Spline, Grid3x3, Layers, Trees, CircleDot, Lightbulb, Signpost, Box, ShoppingBag, Presentation,
   Thermometer, ShoppingCart, Rows3, Rows2, RectangleHorizontal, Refrigerator, Archive, Square, PanelLeft,
   LayoutGrid, Trash2, ArrowLeft, ArrowRight, Maximize2, X, SlidersHorizontal, Download, Handshake,
-  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package, Rows4, Tablet,
+  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package, Rows4, Tablet, DoorOpen,
 } from 'lucide-react';
 import Scene, { ModuleViewer } from './Scene.jsx';
 import RoomPlan from './RoomPlan.jsx';
@@ -17,7 +17,7 @@ const USE_ILLO = { away: TENT, standing: SHOP, pickup: LOCKER };
 const ROLE_ILLO = { student: CONVERSATION, staff: CHECKLIST };
 // Link back to the readiness assessment this builder follows on from
 const ASSESSMENT_URL = 'https://www.alisonboland.com/foodcloud-readiness-assessmentv2.html';
-import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, CART, CART_SECTIONS, CART_ADDONS, cartSpec, LOCKER_COLUMNS, DOOR_SIZES, HUB_DOORS, lockerCol } from './data.js';
+import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, CART, CART_SECTIONS, CART_ADDONS, cartSpec, LOCKER_COLUMNS, DOOR_SIZES, lockerCol } from './data.js';
 import { fillLayout, presetCells, cellsUsed, summarise, newId, syncIds, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap, BANKS, lockerBank, doorCount } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
 import { buildQuote } from './pdf.js';
@@ -108,7 +108,7 @@ function parseRoute(hash, s) {
 }
 
 // A build travels in a link: the settings, deflated and base64url-encoded
-const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry', 'bank', 'lockerDoors'];
+const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry', 'bank', 'lockerDoors', 'lockersOpen'];
 async function encodeBuild(s) {
   const cfg = {};
   SHARE_KEYS.forEach((k) => { if (s[k] !== undefined && s[k] !== null) cfg[k] = s[k]; });
@@ -457,7 +457,7 @@ function ModuleMenu({ s, set, m, close, view, remove }) {
         <div className="seg sm">
           {[['display', 'Crates on tray'], ['open', 'Open tray']].map(([id, l]) => <button key={id} className={m.preset === id ? 'on' : ''} onClick={() => patch({ preset: id })}>{l}</button>)}
         </div>
-      ) : m.type === 'cart' ? <CartOptions s={s} m={m} patch={patch} /> : m.type === 'locker' ? <LockerOptions s={s} m={m} patch={patch} /> : m.type === 'lockerhub' ? <p className="menu-note">The screen people use to open their locker, with a code or student card. Every bank needs one.</p> : <p className="menu-note">{sp.allowed.some((t) => !canBe(t)) ? 'Wider modules don’t fit the room here. Move or turn the pantry on the room plan.' : 'No tray options for this module.'}</p>}
+      ) : m.type === 'cart' ? <CartOptions s={s} m={m} patch={patch} /> : m.type === 'locker' ? <LockerOptions s={s} m={m} patch={patch} /> : m.type === 'lockerhub' ? <p className="menu-note">The kiosk people use to open their locker: a screen, a keypad and a QR code for the app. Every bank needs one.</p> : <p className="menu-note">{sp.allowed.some((t) => !canBe(t)) ? 'Wider modules don’t fit the room here. Move or turn the pantry on the room plan.' : 'No tray options for this module.'}</p>}
       <div className="menu-actions">
         <button className="ic" onClick={() => move(-1)} disabled={idx === 0} aria-label="Move left" title="Move left"><ArrowLeft size={18} /></button>
         <button className="ic" onClick={() => move(1)} disabled={idx === s.modules.length - 1} aria-label="Move right" title="Move right"><ArrowRight size={18} /></button>
@@ -556,7 +556,7 @@ function StylePanel({ s, set }) {
             ))}
           </div>
         ) : s.use === 'pickup' ? (
-          <p className="kit-spec"><span className="kit-illo"><Svg src={LOCKER} /></span><span><strong>Powder-coated steel</strong><span className="small muted db">Locker columns are made in one material, for indoors or under cover.</span></span></p>
+          <p className="kit-spec"><span className="kit-illo"><Svg src={LOCKER} /></span><span><strong>Powder-coated steel</strong><span className="small muted db">The shell, plinth and fascia take the highlight colour. The canopy carries the FoodCloud logo.</span></span></p>
         ) : (
           <p className="kit-spec"><span className="kit-illo"><Svg src={KIT_ILLO[kit.id]} /></span><span><strong>{kit.title}</strong><span className="small muted db">The pop-up kit comes in one material.</span></span></p>
         )}
@@ -564,15 +564,16 @@ function StylePanel({ s, set }) {
       {s.use === 'pickup' && (
         <section>
           <h3>Doors</h3>
-          <div className="seg">{[['body', 'Body colour'], ['highlight', 'Highlight colour']].map(([id, l]) => <button key={id} className={(s.lockerDoors || 'body') === id ? 'on' : ''} onClick={() => set({ lockerDoors: id })}>{l}</button>)}</div>
+          <div className="seg">{[['light', 'Light grey'], ['match', 'Same as the shell']].map(([id, l]) => <button key={id} className={(s.lockerDoors === 'match' ? 'match' : 'light') === id ? 'on' : ''} onClick={() => set({ lockerDoors: id })}>{l}</button>)}</div>
+          <p className="small muted">Chilled doors are pink when the doors are light.</p>
         </section>
       )}
-      <section>
-        <h3>{s.use === 'pickup' ? 'Body' : 'Frame'}</h3>
+      {s.use !== 'pickup' && <section>
+        <h3>Frame</h3>
         <div className="seg">{kit.frames.map((f) => <button key={f} className={s.frame === f ? 'on' : ''} onClick={() => set({ frame: f })}>{f}</button>)}</div>
-      </section>
+      </section>}
       <section>
-        <h3>Highlight colour</h3>
+        <h3>{s.use === 'pickup' ? 'Colour' : 'Highlight colour'}</h3>
         <div className="swatches">
           {HIGHLIGHTS.map((h) => <button key={h.id} className={`swatch ${s.highlight === h.id ? 'on' : ''}`} style={{ '--c': h.hex }} onClick={() => set({ highlight: h.id })}><span className="dot" />{h.name}</button>)}
         </div>
@@ -596,7 +597,10 @@ function LayoutPanel({ s, set, sum, select, remove, selectedId, openRoom, restar
           <section>
             <h3>Bank size</h3>
             <div className="seg">{Object.entries(BANKS).map(([id, b]) => <button key={id} className={s.bank === id ? 'on' : ''} onClick={() => set({ bank: id, modules: lockerBank(id, s.fridge) })}>{b.name} · {b.cols.length + (s.fridge ? 1 : 0)}</button>)}</div>
-            <p className="small muted">Number of columns, with the screen in the middle. Tap a column to change its door sizes, or add one with +.</p>
+            <p className="small muted">Number of columns, with the kiosk in the middle. Tap a column to change its door sizes, or add one with +.</p>
+          </section>
+          <section>
+            <Toggle icon={DoorOpen} label="Show doors open" on={s.lockersOpen !== false} set={(v) => set({ lockersOpen: v })} note="Opens a collection locker, a chilled locker and the drop-off hatch on the model." />
           </section>
         </>
       ); })() : (
@@ -636,8 +640,7 @@ function FittingsPanel({ s, set }) {
         {s.use !== 'pickup' && <Toggle icon={CircleDot} label="Castors" on={s.castors} set={(v) => set({ castors: v })} note={`${s.use === 'away' ? 'On by default for a pop-up. ' : ''}${euroExact(PRICE.castors)} per unit. Carts always have castors.`} />}
         {s.use === 'pickup' ? (
           <>
-            <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`LED light under the canopy of each column · ${euroExact(PRICE.lockerLights)} each. Runs off the bank's own supply.`} />
-            <Toggle icon={Signpost} label="Canopy in highlight colour" on={s.signs} set={(v) => set({ signs: v })} note={`Plain canopy board along the top · ${euroExact(PRICE.sign)} per column`} />
+            <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`LED downlight in the canopy · ${euroExact(PRICE.lockerLights)} per column. Runs off the bank's own supply.`} />
           </>
         ) : (
           <>

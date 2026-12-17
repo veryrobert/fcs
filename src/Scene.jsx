@@ -16,7 +16,8 @@ const MAT = {
 };
 import * as THREE from 'three';
 import { woodTextures, woodFor, woodBoxGeometry, TEXM } from './textures.js';
-import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CART, LOCKER, LOCKER_COLUMNS, DOOR_SIZES, HUB_DOORS, cartSpec, cratesOf, lockerCol } from './data.js';
+import { CELL, DEPTH, MODULES, FRAME_HEX, HIGHLIGHTS, CART, LOCKER, LOCKER_COLUMNS, DOOR_SIZES, cartSpec, cratesOf, lockerCol } from './data.js';
+import { LOGO_D } from './logo.js';
 
 const K = 0.001;
 const INK = '#1d2b44';
@@ -341,96 +342,178 @@ function Drawers({ W, frame, hl, n = 3 }) {
   );
 }
 
-// ---- Pick-up lockers: powder-coated steel columns with doors in three sizes ----
-const LOCKER_BODY = { Natural: '#c4c8cd', White: '#f1f1ee', Charcoal: '#3a3d42' };
-function Screen({ x, y, z, w, h }) {
-  const { lines } = useContext(Look);
-  const glow = lines ? 0 : 1;
-  // A simple start screen: a header bar and three big buttons, lit from behind
+// ---- Pick-up lockers, after the pantry.test model: a shell in the highlight colour, light doors on
+// hinges, a kiosk column, and one canopy over the bank with the FoodCloud fascia ----
+const DOOR_LIGHT = '#f4f5f7', CHILL_PINK = '#fad5e5', KIOSK = '#d9dce1', CAVITY = '#151b26', LINER = '#c9ced6', KRAFT = '#c49a64';
+const lockerZ = () => { const Dd = LOCKER.D * K; return { Dd, z0: D - Dd - 0.02, zf: D - 0.02 }; };
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const tx = new THREE.CanvasTexture(c); tx.anisotropy = 4; tx.colorSpace = THREE.SRGBColorSpace;
+  return tx;
+}
+const texCache = new Map();
+function cached(key, make) { if (!texCache.has(key)) texCache.set(key, make()); return texCache.get(key); }
+function TexPlane({ x, y, z, w, h, map }) {
+  return <mesh position={[x, y, z]}><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} roughness={0.6} /></mesh>;
+}
+function kioskScreen(hl) {
+  return cached(`scr${hl}`, () => canvasTex(256, 320, (c, w, h) => {
+    c.fillStyle = '#10161f'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#fff'; c.font = '700 26px Helvetica, Arial'; c.fillText('Enter your code', 24, 60);
+    c.strokeStyle = '#4d8fd6'; c.lineWidth = 3; for (let i = 0; i < 4; i++) c.strokeRect(24 + i * 54, 96, 44, 56);
+    c.fillStyle = '#fff'; c.font = '700 34px Helvetica, Arial'; ['4', '7', '2'].forEach((n, i) => c.fillText(n, 36 + i * 54, 136));
+    c.fillStyle = '#8a94a3'; c.font = '400 20px Helvetica, Arial'; c.fillText('or scan the app', 24, 210);
+    c.fillStyle = hl; c.fillRect(24, 236, w - 48, 48); c.fillStyle = '#fff'; c.font = '700 22px Helvetica, Arial'; c.fillText('Drop off food', 62, 268);
+  }));
+}
+function qrTex() {
+  return cached('qr', () => canvasTex(256, 256, (c) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256);
+    let seed = 7; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const s = 10, o = 28, n = 20; c.fillStyle = '#030303';
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (rnd() > 0.55) c.fillRect(o + i * s, o + j * s, s, s);
+    [[0, 0], [n - 7, 0], [0, n - 7]].forEach(([a, b]) => { c.fillStyle = '#030303'; c.fillRect(o + a * s, o + b * s, 7 * s, 7 * s); c.fillStyle = '#fff'; c.fillRect(o + (a + 1) * s, o + (b + 1) * s, 5 * s, 5 * s); c.fillStyle = '#030303'; c.fillRect(o + (a + 2) * s, o + (b + 2) * s, 3 * s, 3 * s); });
+  }));
+}
+function fasciaTex(len, hl) {
+  return cached(`fas${len.toFixed(2)}${hl}`, () => {
+    const hpx = 124, wpx = Math.round(hpx * len / 0.22);
+    return canvasTex(wpx, hpx, (c, w) => {
+      c.fillStyle = hl; c.fillRect(0, 0, w, hpx);
+      const lh = 92, lw = lh * 212 / 58;
+      c.save(); c.translate(Math.max(30, (w - lw) / 2), (hpx - lh) / 2); c.scale(lh / 58, lh / 58); c.fillStyle = '#fff'; c.fill(new Path2D(LOGO_D)); c.restore();
+    });
+  });
+}
+// A FoodCloud box or a crate of fruit, base at y = 0
+function Parcel({ x, y, z, w, h, d }) {
   return (
     <group>
-      <B x={x} y={y} z={z} w={w} h={h} d={0.012} color="#14171c" kind="coat" />
-      <mesh position={[x + w / 2, y + h / 2, z + 0.0125]}>
-        <planeGeometry args={[w - 0.03, h - 0.03]} />
-        <meshStandardMaterial color="#0f2343" emissive="#1b3f78" emissiveIntensity={0.9 * glow} roughness={0.15} metalness={0.1} />
-      </mesh>
-      {[0.78, 0.55, 0.36, 0.17].map((f, i) => (
-        <mesh key={i} position={[x + w / 2, y + h * f, z + 0.0135]}>
-          <planeGeometry args={[i === 0 ? w - 0.06 : w - 0.1, i === 0 ? 0.035 : 0.06]} />
-          <meshStandardMaterial color={i === 0 ? '#ffffff' : '#cfe0fa'} emissive={i === 0 ? '#ffffff' : '#9ec2f5'} emissiveIntensity={0.6 * glow} roughness={0.3} />
-        </mesh>
+      <B x={x} y={y} z={z} w={w} h={h} d={d} color={KRAFT} kind="paint" />
+      <B x={x + w / 2 - 0.03} y={y + h} z={z} w={0.06} h={0.002} d={d} color="#e6d7b4" kind="paint" edges={false} />
+    </group>
+  );
+}
+function FruitCrate({ x, y, z }) {
+  return (
+    <group>
+      <B x={x} y={y} z={z} w={0.4} h={0.16} d={0.3} color="#2e8b57" kind="plastic" />
+      {['#e0533d', '#f2b134', '#7cb342', '#e0533d'].map((col, i) => (
+        <mesh key={i} position={[x + 0.07 + i * 0.09, y + 0.19, z + 0.15]} castShadow><sphereGeometry args={[0.045, 12, 10]} /><meshStandardMaterial color={col} roughness={0.6} /></mesh>
       ))}
     </group>
   );
 }
-function LockerDoor({ x, y, w, h, z, size, color, chilled, n }) {
-  const { lines } = useContext(Look);
-  const d = chilled ? 0.03 : 0.02;
+// A door on a left-hand hinge that swings open when asked
+// Doors right of the kiosk hinge on the right, so they open away from the screen
+function Door({ x, y, w, h, z, color, open, right }) {
+  const g = useRef();
+  useFrame((_, dt) => { if (!g.current) return; const tgt = open ? (right ? 1.75 : -1.75) : 0; g.current.rotation.y += (tgt - g.current.rotation.y) * (1 - Math.exp(-dt * 5)); });
+  const x0 = right ? -w : 0;
   return (
-    <group>
-      <B x={x} y={y} z={z} w={w} h={h} d={d} color={color} kind="coat" />
-      {/* electronic lock with a status light, and a plain number plate */}
-      <B x={x + w - 0.05} y={y + h / 2 - 0.035} z={z + d} w={0.026} h={0.07} d={0.006} color="#2a2d32" kind="coat" edges={false} />
-      <mesh position={[x + w - 0.037, y + h / 2 + 0.02, z + d + 0.0065]}>
-        <circleGeometry args={[0.005, 16]} />
-        <meshStandardMaterial color="#47d17a" emissive="#47d17a" emissiveIntensity={lines ? 0 : 1.6} />
-      </mesh>
-      <B x={x + 0.035} y={y + h - (size === 'S' ? 0.07 : 0.085)} z={z + d} w={0.07} h={0.04} d={0.003} color={chilled ? '#d6e6f7' : '#f6f6f3'} kind="paint" edges={false} />
-      {/* large doors get vent slots, chilled doors an insulated seal line */}
-      {size === 'L' && !chilled && [0, 1, 2, 3].map((i) => <B key={i} x={x + w / 2 - 0.12} y={y + h - 0.16 - i * 0.025} z={z + d} w={0.24} h={0.008} d={0.002} color="#2a2d32" kind="coat" edges={false} />)}
-      {chilled && <B x={x + 0.012} y={y + 0.012} z={z + d} w={0.008} h={h - 0.024} d={0.002} color="#8fb6e3" kind="paint" edges={false} />}
+    <group ref={g} position={[right ? x + w : x, y, z]}>
+      <B x={x0} y={0} z={0} w={w} h={h} d={0.022} color={color} kind="coat" />
+      <B x={right ? x0 + 0.028 : w - 0.04} y={h / 2 - 0.04} z={0.022} w={0.012} h={0.08} d={0.012} color="#9aa0a8" kind="metal" edges={false} />
     </group>
   );
 }
-function Locker({ s, m, hub }) {
+function Locker({ s, m, hub, open, right }) {
   const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
-  const body = LOCKER_BODY[s.frame] || LOCKER_BODY.Natural;
-  const hlDoors = s.lockerDoors === 'highlight';
-  const doorCol = hlDoors ? hl : body;
-  // With doors in the highlight colour, the canopy and screen panel stay in the body colour
-  const accent = hlDoors ? body : hl;
+  const match = s.lockerDoors === 'match';
   const col = hub ? null : lockerCol(m, s.fridge);
   const chilled = col === 'chilled';
-  const doors = hub ? HUB_DOORS : LOCKER_COLUMNS[col].doors;
-  const W = CELL * K, Dd = LOCKER.D * K, z0 = D - Dd - 0.02, zf = z0 + Dd;
-  const t = 0.014, pl = LOCKER.plinth * K, u = LOCKER.unit * K, top = pl + LOCKER.units * u, H = MODULES.locker.h * K;
-  const g = 0.004;
-  let y = top;
-  const parts = doors.map((dz, i) => {
-    const hgt = (dz === 'screen' ? 3 : DOOR_SIZES[dz].u) * u;
-    y -= hgt;
-    const yy = y;
-    if (dz === 'screen') {
-      return (
+  const W = CELL * K, { Dd, z0, zf } = lockerZ();
+  const T = 0.03, H = LOCKER.H * K, BOT = LOCKER.plinth * K, TOP = H - LOCKER.head * K, AV = TOP - BOT, GAP = LOCKER.gap * K;
+  const dw = W - T - 0.008, dx = (W - dw) / 2;
+  const shell = (props) => <B color={hl} kind="coat" {...props} />;
+  const cells = [];
+  if (!hub) {
+    const doors = LOCKER_COLUMNS[col].doors;
+    const uh = (AV - GAP * (doors.length - 1)) / doors.reduce((a, d) => a + DOOR_SIZES[d].u, 0);
+    let y = TOP;
+    doors.forEach((d, i) => {
+      const h = DOOR_SIZES[d].u * uh, yb = y - h;
+      const isOpen = open === i;
+      const doorCol = match ? hl : chilled ? CHILL_PINK : DOOR_LIGHT;
+      cells.push(
         <group key={i}>
-          <B x={t + g} y={yy + g} z={zf - 0.02} w={W - 2 * t - 2 * g} h={hgt - 2 * g} d={0.02} color={accent} kind="coat" />
-          <Screen x={W / 2 - 0.17} y={yy + 0.14} z={zf} w={0.34} h={0.42} />
-          {/* code and card reader under the screen */}
-          <B x={W / 2 - 0.05} y={yy + 0.04} z={zf} w={0.1} h={0.07} d={0.02} color="#14171c" kind="coat" />
-          <mesh position={[W / 2, yy + 0.075, zf + 0.0205]}><planeGeometry args={[0.06, 0.035]} /><meshStandardMaterial color="#3a0b0b" emissive="#e0302a" emissiveIntensity={0.5} /></mesh>
-        </group>
+          {isOpen && (
+            <group>
+              {/* the cell's liner, so an open door shows a lit cavity */}
+              <B x={dx} y={yb - 0.006} z={z0 + T} w={dw} h={0.012} d={zf - z0 - T} color={chilled ? '#f2f4f7' : LINER} kind="paint" edges={false} />
+              <B x={dx} y={y - 0.006} z={z0 + T} w={dw} h={0.012} d={zf - z0 - T} color={chilled ? '#f2f4f7' : LINER} kind="paint" edges={false} />
+              <B x={dx - 0.006} y={yb} z={z0 + T} w={0.006} h={h} d={zf - z0 - T} color={chilled ? '#f2f4f7' : LINER} kind="paint" edges={false} />
+              <B x={dx + dw} y={yb} z={z0 + T} w={0.006} h={h} d={zf - z0 - T} color={chilled ? '#f2f4f7' : LINER} kind="paint" edges={false} />
+              <B x={dx} y={yb} z={z0 + T} w={dw} h={h} d={0.004} color={chilled ? '#f2f4f7' : LINER} kind="paint" edges={false} />
+              {d === 'X'
+                ? [1, 2, 3].map((n) => <B key={n} x={dx} y={yb + n * (h / 4)} z={z0 + T} w={dw} h={0.02} d={zf - z0 - T - 0.01} color={LINER} kind="coat" />)
+                : null}
+              {d === 'X'
+                ? [0, 1, 3].map((n) => <Parcel key={n} x={dx + 0.03} y={yb + n * (h / 4) + (n ? 0.02 : 0.006)} z={z0 + T + 0.04} w={dw - 0.06} h={h / 4 - 0.07} d={zf - z0 - T - 0.08} />)
+                : chilled ? <FruitCrate x={dx + (dw - 0.4) / 2} y={yb + 0.006} z={z0 + T + 0.12} />
+                : <Parcel x={dx + 0.03} y={yb + 0.006} z={z0 + T + 0.04} w={dw - 0.06} h={Math.min(h - 0.05, 0.42)} d={zf - z0 - T - 0.08} />}
+              {d === 'X' && <FruitCrate x={dx + (dw - 0.4) / 2} y={yb + 2 * (h / 4) + 0.02} z={z0 + T + 0.12} />}
+            </group>
+          )}
+          <Door x={dx} y={yb} z={zf} w={dw} h={h} color={doorCol} open={isOpen} right={right} />
+        </group>,
       );
-    }
-    return <LockerDoor key={i} n={i} x={t + g} y={yy + g} w={W - 2 * t - 2 * g} h={hgt - 2 * g} z={zf - (chilled ? 0.03 : 0.02)} size={dz} color={chilled && s.lockerDoors !== 'highlight' ? '#eef2f6' : doorCol} chilled={chilled} />;
-  });
+      y = yb - GAP;
+    });
+  }
+  const scr = hub ? kioskScreen(hl) : null;
   return (
     <group>
-      {/* plinth with levelling feet, set back from the doors */}
-      <B x={0.02} y={0} z={z0 + 0.02} w={W - 0.04} h={pl} d={Dd - 0.06} color="#2f3236" kind="coat" />
-      {/* carcass: sides, back, a shelf behind each door line, and the canopy */}
-      <B x={0} y={pl} z={z0} w={t} h={top - pl} d={Dd} color={body} kind="coat" />
-      <B x={W - t} y={pl} z={z0} w={t} h={top - pl} d={Dd} color={body} kind="coat" />
-      <B x={t} y={pl} z={z0} w={W - 2 * t} h={top - pl} d={t} color={body} kind="coat" />
-      <B x={t} y={pl} z={z0} w={W - 2 * t} h={t} d={Dd - 0.02} color={body} kind="coat" />
-      {parts}
-      <B x={-0.002} y={top} z={z0} w={W + 0.004} h={H - top} d={Dd + 0.03} color={s.signs ? accent : body} kind="coat" />
-      {chilled && [0, 1, 2, 3, 4, 5].map((i) => <B key={i} x={0.08 + i * 0.085} y={top + 0.035} z={zf + 0.03} w={0.05} h={H - top - 0.07} d={0.003} color="#1d2024" kind="coat" edges={false} />)}
-      {s.lights && <LedStrip x={0.04} y={top - 0.012} z={zf + 0.005} w={W - 0.08} glow={0.25} />}
+      {/* shell: back, half-thickness sides so columns meet as one, plinth and head */}
+      {shell({ x: 0, y: 0, z: z0, w: W, h: H, d: T })}
+      {shell({ x: 0, y: 0, z: z0, w: T / 2, h: H, d: Dd })}
+      {shell({ x: W - T / 2, y: 0, z: z0, w: T / 2, h: H, d: Dd })}
+      {shell({ x: 0, y: 0, z: z0, w: W, h: BOT - 0.02, d: Dd })}
+      <B x={0.005} y={0} z={zf} w={W - 0.01} h={BOT - 0.02} d={0.02} color={hl} kind="coat" />
+      {shell({ x: 0, y: TOP, z: z0, w: W, h: H - TOP, d: Dd })}
+      <mesh position={[W / 2, BOT + AV / 2, z0 + T + 0.001]}><planeGeometry args={[W - T, AV]} /><meshStandardMaterial color={CAVITY} roughness={0.9} /></mesh>
+      {cells}
+      {hub && (
+        <group>
+          <B x={dx} y={BOT} z={z0 + T} w={dw} h={AV} d={zf - z0 - T + 0.02} color={KIOSK} kind="coat" />
+          <B x={W / 2 - 0.2} y={1.34 - 0.25} z={zf + 0.02} w={0.4} h={0.5} d={0.012} color="#14171c" kind="coat" />
+          <TexPlane x={W / 2} y={1.34} z={zf + 0.0335} w={0.36} h={0.45} map={scr} />
+          {Array.from({ length: 12 }, (_, i) => <B key={i} x={W / 2 - 0.3 + (i % 3) * 0.09} y={0.975 - Math.floor(i / 3) * 0.07} z={zf + 0.02} w={0.07} h={0.05} d={0.02} color={DOOR_LIGHT} kind="paint" />)}
+          <B x={W / 2 + 0.03} y={0.7} z={zf + 0.02} w={0.26} h={0.26} d={0.006} color="#ffffff" kind="paint" edges={false} />
+          <TexPlane x={W / 2 + 0.16} y={0.83} z={zf + 0.0265} w={0.24} h={0.24} map={qrTex()} />
+        </group>
+      )}
+    </group>
+  );
+}
+// One canopy over the whole bank: a roof, a back upstand and the fascia with the FoodCloud logo
+function LockerCanopy({ s, len }) {
+  const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
+  const { lines } = useContext(Look);
+  const { Dd, z0 } = lockerZ();
+  const H = LOCKER.H * K, zc = z0 + Dd / 2, CW = len + 0.38;
+  const map = useMemo(() => fasciaTex(CW - 0.02, hl), [CW, hl]);
+  const nl = Math.max(1, Math.round(len / 1.3));
+  return (
+    <group>
+      <B x={-0.19} y={H + 0.385} z={zc - 0.345} w={CW} h={0.07} d={1.25} color={DOOR_LIGHT} kind="paint" />
+      <B x={-0.19} y={H + 0.2} z={zc + 0.88} w={CW} h={0.22} d={0.04} color={hl} kind="coat" />
+      <TexPlane x={len / 2} y={H + 0.31} z={zc + 0.921} w={CW - 0.02} h={0.216} map={map} />
+      <B x={0} y={H} z={zc - 0.305} w={len} h={0.385} d={0.05} color={DOOR_LIGHT} kind="paint" />
+      {s.lights && (
+        <group>
+          <B x={-0.1} y={H + 0.375} z={zc + 0.7} w={CW - 0.18} h={0.01} d={0.03} color="#fffbe8" emissive="#fff3c4" edges={false} />
+          {!lines && Array.from({ length: nl }, (_, i) => (
+            <pointLight key={i} position={[(i + 0.5) * len / nl, H + 0.25, zc + 0.75]} intensity={0.9} distance={2.6} decay={2} color="#fff1d6" />
+          ))}
+        </group>
+      )}
     </group>
   );
 }
 
-export function ModuleBody({ m, s, selected, fill }) {
+export function ModuleBody({ m, s, selected, fill, open = null, right = false }) {
   const def = MODULES[m.type];
   const W = def.cells * CELL * K;
   const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
@@ -442,7 +525,7 @@ export function ModuleBody({ m, s, selected, fill }) {
   if (['high', 'low', 'counter'].includes(m.type)) body = <Bay type={m.type} kit={s.kit} W={W} frame={frame} hl={hl} lights={s.lights} signs={s.signs} preset={m.preset} fk={fk} />;
   else if (m.type === 'fridge') body = <Fridge W={W} />;
   else if (m.type === 'cart') body = <Cart s={s} m={m} />;
-  else if (m.type === 'locker' || m.type === 'lockerhub') body = <Locker s={s} m={m} hub={m.type === 'lockerhub'} />;
+  else if (m.type === 'locker' || m.type === 'lockerhub') body = <Locker s={s} m={m} hub={m.type === 'lockerhub'} open={open} right={right} />;
   else if (m.type === 'drawer') body = <Drawers W={W} frame={['hoop', 'grid', 'alply'].includes(s.kit) ? frame : '#ecebe7'} hl={hl} n={4} />;
   const f = fill ? { s: fill.s, d: fill.d } : null;
   return (
@@ -1149,6 +1232,17 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
     gs -= fill.s; ds -= fill.d;
     const p = { m, x, fill }; x += MODULES[m.type].cells * CELL * K; return p;
   });
+  // Pick-up lockers: show a collection door, a chilled door and the drop-off hatch open
+  const pickup = s.use === 'pickup';
+  if (pickup && s.lockersOpen !== false) {
+    const first = (f) => placed.find(({ m }) => m.type === 'locker' && f(lockerCol(m, s.fridge)));
+    const amb = first((c) => c !== 'chilled' && c !== 'dropoff'), ch = first((c) => c === 'chilled'), dr = first((c) => c === 'dropoff');
+    if (amb) amb.open = LOCKER_COLUMNS[lockerCol(amb.m, s.fridge)].doors.length - 1;
+    if (ch) ch.open = 1;
+    if (dr) dr.open = 0;
+  }
+  const hubAt = placed.findIndex(({ m }) => m.type === 'lockerhub');
+  const topH = (mods) => Math.max(1.0, ...mods.map((m) => MODULES[m.type].h * K)) + (pickup ? LOCKER.canopy * K : 0);
   const trolleys = s.accessories.trolley || 0;
   const fullLen = len + (trolleys ? 0.45 + trolleys * 1.05 - 0.145 : 0);
   const full = s.modules.reduce((t, m) => t + MODULES[m.type].cells, 0) >= 12;
@@ -1167,11 +1261,12 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
         ...Array.from({ length: trolleys }, (_, i) => ({ x: len + 0.45 + i * 1.05 + 0.4525, z: D - 0.66 + 0.33, w: 0.905, d: 0.66, castors: true, cx: 0.08, cz: 0.08 })),
       ]} />}
       {view !== 'plan' && lines && <ContactShadows key={`cs-${s.modules.map((m) => m.type).join('')}-${s.placement}`} position={[len / 2, 0.001, cz]} scale={Math.max(6, len + 4)} blur={2.2} opacity={lines ? 0.3 : 0.45} far={1.6} resolution={1024} color="#0b2a5e" />}
-      {placed.map(({ m, x, fill }, i) => (
+      {placed.map(({ m, x, fill, open }, i) => (
         <Animated key={`${m.id}-${kitKey}`} x={x} delay={i * 0.07} onClick={tap(() => onSelect && onSelect(m.id))}>
-          <ModuleBody m={m} s={s} selected={selectedId === m.id} fill={fill} />
+          <ModuleBody m={m} s={s} selected={selectedId === m.id} fill={fill} open={open ?? null} right={pickup && hubAt >= 0 && i > hubAt} />
         </Animated>
       ))}
+      {pickup && len > 0 && <LockerCanopy s={s} len={len} />}
       {showPlus && !addAt && !selectedId && ['left', 'right'].map((side) => (
         <Html key={side} position={[side === 'left' ? -0.32 : len + 0.32, 0.95, cz]} center zIndexRange={[3, 1]}>
           <button className="plus3d" aria-label={`Add a module on the ${side}`} onClick={(e) => { e.stopPropagation(); onAdd && onAdd(side); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
@@ -1197,9 +1292,9 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
         </Animated>
       ))}
       <OrbitControls makeDefault enableDamping minDistance={1.2} maxDistance={28} maxPolarAngle={Math.PI / 2 - 0.02} />
-      <Capture apiRef={captureRef} box={[Math.min(0, -0.05), 0, 0, fullLen, Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), D]} />
+      <Capture apiRef={captureRef} box={[pickup ? -0.2 : Math.min(0, -0.05), 0, 0, fullLen + (pickup ? 0.2 : 0), topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), pickup ? D + 0.35 : D]} />
       {!lines && hq && <Post hq={hq} />}
-      <Rig inset={inset} insetB={insetB} insetT={insetT} cx={fullLen / 2} cz={cz} len={Math.max(fullLen, 0.66)} view={view} depth={D} H={Math.max(1.0, ...s.modules.map((m) => MODULES[m.type].h * K)) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0)} />
+      <Rig inset={inset} insetB={insetB} insetT={insetT} cx={fullLen / 2} cz={cz} len={Math.max(fullLen, 0.66)} view={view} depth={D} H={topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0)} />
     </Canvas>
     </Look.Provider>
   );

@@ -56,7 +56,7 @@ export function layoutFor(use, wallMm, chilled) {
 export const BANKS = {
   small: { name: 'Small', cols: ['large', 'hub', 'small'] },
   medium: { name: 'Medium', cols: ['large', 'mixed', 'hub', 'small', 'medium'] },
-  large: { name: 'Large', cols: ['large', 'large', 'mixed', 'hub', 'small', 'small', 'medium'] },
+  large: { name: 'Large', cols: ['large', 'large', 'mixed', 'dropoff', 'hub', 'small', 'medium'] },
 };
 export function lockerBank(size, chilled) {
   const cols = [...BANKS[size].cols];
@@ -158,8 +158,9 @@ export function summarise(s) {
   const lightBays = mods.filter((m) => ['high', 'low', 'counter', 'cart'].includes(m.type)).length * runs;
   if (s.lights && lightBays) lines.push({ group: 'Options', name: 'LED strip under the top', qty: lightBays, unit: PRICE.lights, total: PRICE.lights * lightBays });
   const cols = mods.filter((m) => m.type === 'locker' || m.type === 'lockerhub').length * runs;
-  if (s.lights && cols) lines.push({ group: 'Options', name: 'LED light under the locker canopy', qty: cols, unit: PRICE.lockerLights, total: PRICE.lockerLights * cols });
-  const signed = bays.length + mods.filter((m) => m.type === 'cart').length + cols;
+  if (cols) lines.push({ group: 'Options', name: 'Canopy with FoodCloud fascia, per column', qty: cols, unit: PRICE.canopy, total: PRICE.canopy * cols });
+  if (s.lights && cols) lines.push({ group: 'Options', name: 'LED downlight in the canopy', qty: cols, unit: PRICE.lockerLights, total: PRICE.lockerLights * cols });
+  const signed = bays.length + mods.filter((m) => m.type === 'cart').length;
   if (s.signs && signed) lines.push({ group: 'Options', name: 'Sign board in highlight colour', qty: signed * runs, unit: PRICE.sign, total: PRICE.sign * signed * runs });
   const hasFridge = mods.some((x) => x.type === 'fridge');
   for (const a of ACCESSORIES) {
@@ -210,14 +211,14 @@ export function partsFor(type, kit, m, fridge, sign) {
     case 'locker': {
       const c = LOCKER_COLUMNS[lockerCol(m || {}, fridge)];
       const n = (k) => c.doors.filter((d) => d === k).length;
-      const out = [['Locker carcass, powder-coated steel, 660 × 600 × 1850', 1]];
-      for (const k of ['S', 'M', 'L']) if (n(k)) out.push([`${DOOR_SIZES[k].name} door, ${DOOR_SIZES[k].u * 200 - 10} mm high, with electronic lock`, n(k)]);
-      if (c.needs === 'fridge') out.push(['Cooling unit in the canopy, with temperature logger', 1], ['Insulated door liners', c.doors.length]);
-      out.push(['Plinth with levelling feet', 1]);
-      if (sign) out.push(['Canopy board in highlight colour', 1]);
+      const out = [['Locker column, powder-coated steel, 660 × 620 × 2150', 1]];
+      for (const k of ['S', 'M', 'L']) if (n(k)) out.push([`${DOOR_SIZES[k].name} door with electronic lock`, n(k)]);
+      if (n('X')) out.push(['Full-height drop-off hatch with electronic lock', 1], ['Shelf inside, folded steel', 3]);
+      if (c.needs === 'fridge') out.push(['Cooling unit with temperature logger', 1], ['Insulated cell liners', c.doors.length]);
+      out.push(['Plinth with kick plate and levelling feet', 1]);
       return out;
     }
-    case 'lockerhub': return [['Control column, powder-coated steel, 660 × 600 × 1850', 1], ['Touchscreen, 15 inch, outdoor bright', 1], ['QR and student card reader', 1], ['Small door with electronic lock', 3], ['Medium door with electronic lock', 1], ['Locker controller and 4G router', 1], ['Plinth with levelling feet', 1], ...(sign ? [['Canopy board in highlight colour', 1]] : [])];
+    case 'lockerhub': return [['Kiosk column, powder-coated steel, 660 × 620 × 2150', 1], ['Touchscreen, 15 inch, outdoor bright', 1], ['Keypad, 12 key', 1], ['App QR code panel', 1], ['Locker controller and 4G router', 1], ['Plinth with kick plate and levelling feet', 1]];
     case 'drawer': return [['Drawer shell, folded steel 660 × 460 × 260', 4], ['Drawer with rolled pull', 4], ['Top tray', 1], ['Plinth', 1]];
     default: return [];
   }

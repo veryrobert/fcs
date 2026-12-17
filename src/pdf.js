@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { CELL, DEPTH, MODULES, KITS, HIGHLIGHTS, USES, ROLES, CART, LOCKER, LOCKER_COLUMNS, HUB_DOORS, DOOR_SIZES, lockerCol } from './data.js';
+import { CELL, DEPTH, MODULES, KITS, HIGHLIGHTS, USES, ROLES, CART, LOCKER, LOCKER_COLUMNS, DOOR_SIZES, lockerCol } from './data.js';
 import { summarise, partsFor, euro, euroExact, fmtM, buildTime, planRects, runBox, modW, doorCount } from './model.js';
 
 const W = 297, H = 167;
@@ -77,10 +77,14 @@ export function buildQuote(s, snapshot) {
     if (m.type !== 'gap') {
       doc.rect(x, fy - h, w, h);
       if (m.type === 'locker' || m.type === 'lockerhub') {
-        const doors = m.type === 'lockerhub' ? HUB_DOORS : LOCKER_COLUMNS[lockerCol(m, s.fridge)].doors;
-        let y = fy - (LOCKER.plinth + LOCKER.units * LOCKER.unit) * sc;
-        doc.rect(x, fy - h, w, LOCKER.head * sc);
-        for (const d of doors) { const dh = (d === 'screen' ? 3 : DOOR_SIZES[d].u) * LOCKER.unit * sc; if (d === 'screen') { doc.setDrawColor(hl.hex); doc.rect(x + w / 2 - 3, y + 2, 6, dh - 6); doc.setDrawColor(40); } doc.rect(x + 0.6, y + 0.3, w - 1.2, dh - 0.6); y += dh; }
+        // doors between the plinth and the head, or the kiosk's screen
+        const top = fy - (LOCKER.H - LOCKER.head) * sc, avail = (LOCKER.H - LOCKER.head - LOCKER.plinth) * sc, g = LOCKER.gap * sc;
+        if (m.type === 'lockerhub') { doc.setDrawColor(hl.hex); doc.rect(x + w / 2 - 0.18 * 1000 * sc, fy - 1.565 * 1000 * sc, 0.36 * 1000 * sc, 0.45 * 1000 * sc); doc.setDrawColor(40); }
+        else {
+          const doors = LOCKER_COLUMNS[lockerCol(m, s.fridge)].doors, uh = (avail - g * (doors.length - 1)) / doors.reduce((t2, d) => t2 + DOOR_SIZES[d].u, 0);
+          let y = top;
+          for (const d of doors) { const dh = DOOR_SIZES[d].u * uh; doc.rect(x + 0.8, y, w - 1.6, dh); y += dh + g; }
+        }
       }
       if (['high', 'low'].includes(m.type)) {
         doc.setDrawColor(hl.hex); doc.rect(x + 1, fy - h + 3, w - 2, 2); doc.setDrawColor(40);
