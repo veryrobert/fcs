@@ -5,7 +5,7 @@ import {
   Spline, Grid3x3, Layers, Trees, CircleDot, Lightbulb, Signpost, Box, ShoppingBag, Presentation,
   Thermometer, ShoppingCart, Rows3, Rows2, RectangleHorizontal, Refrigerator, Archive, Square, PanelLeft,
   LayoutGrid, Trash2, ArrowLeft, ArrowRight, Maximize2, X, SlidersHorizontal, Download, Handshake,
-  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
+  MessageCircle, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package,
 } from 'lucide-react';
 import Scene, { ModuleViewer } from './Scene.jsx';
 import RoomPlan from './RoomPlan.jsx';
@@ -15,8 +15,6 @@ const KIT_ILLO = { alply: I_FRAME, hoop: I_BENT, grid: I_FRAME, osb: I_OSB, ply:
 const ACC_ILLO = { crateGrey: I_CRATELID, crateDisplay: I_CRATEOPEN, labels: I_LABEL, totes: I_TOTE, aboard: I_ABOARD, coolbox: I_COOLBOX, logger: I_LOGGER };
 const USE_ILLO = { away: TENT, standing: SHOP, pickup: LOCKER };
 const ROLE_ILLO = { student: CONVERSATION, staff: CHECKLIST };
-// Link back to the readiness assessment this builder follows on from
-const ASSESSMENT_URL = 'https://claude.ai/artifact/MayVVb64zqsFRpBXiHM95f';
 import { LEVELS, PLACEMENTS, KITS, HIGHLIGHTS, MODULES, ACCESSORIES, MAX_CELLS, CELL, PRICE, PRESETS, USES, ROOM_DEFAULT, ROLES, POPUP_KIT, CART, CART_SECTIONS, CART_ADDONS, cartSpec } from './data.js';
 import { fillLayout, presetCells, cellsUsed, summarise, newId, syncIds, fmtM, euro, euroExact, partsFor, buildTime, layoutFor, fit, keepRun, shiftForAdd, placementOf, modW, runLen, snap } from './model.js';
 const fmtW = (m) => (m < 1 ? `${m.toFixed(2)} m` : fmtM(m));
@@ -172,7 +170,6 @@ function Welcome({ start, resume, resumeName }) {
       <Mark className="welcome-mark" size={720} />
       <div className="welcome-top">
         <Logo light />
-        <a className="welcome-link" href={ASSESSMENT_URL} target="_blank" rel="noopener noreferrer">Readiness check <ArrowUpRight size={16} /></a>
       </div>
       <motion.div className="welcome-in" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
         <p className="eyebrow">Pantry kit builder</p>
