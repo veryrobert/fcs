@@ -5,7 +5,7 @@ import {
   Spline, Grid3x3, Layers, Trees, CircleDot, Lightbulb, Signpost, Box, ShoppingBag, Presentation,
   Thermometer, ShoppingCart, Rows3, Rows2, RectangleHorizontal, Refrigerator, Archive, Square, PanelLeft,
   LayoutGrid, Trash2, ArrowLeft, ArrowRight, Maximize2, X, SlidersHorizontal, Download, Handshake,
-  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package, Rows4, Tablet, DoorOpen,
+  MessageCircle, ArrowUpRight, Link2, Mail, Pencil, Check, PenLine, DraftingCompass, RotateCw, Shapes, Map as MapIcon, Warehouse, Truck, Euro, Palette, FileText, ChevronUp, ChevronDown, CornerDownLeft, Cloud, RotateCcw, Ruler, Tag, Minus, Plus, Package, Rows4, Tablet, DoorOpen, PanelTop,
 } from 'lucide-react';
 import Scene, { ModuleViewer } from './Scene.jsx';
 import RoomPlan from './RoomPlan.jsx';
@@ -108,7 +108,7 @@ function parseRoute(hash, s) {
 }
 
 // A build travels in a link: the settings, deflated and base64url-encoded
-const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry', 'bank', 'lockerDoors', 'lockersOpen'];
+const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry', 'bank', 'lockerDoors', 'lockersOpen', 'canopyOver'];
 async function encodeBuild(s) {
   const cfg = {};
   SHARE_KEYS.forEach((k) => { if (s[k] !== undefined && s[k] !== null) cfg[k] = s[k]; });
@@ -640,6 +640,7 @@ function FittingsPanel({ s, set }) {
         {s.use !== 'pickup' && <Toggle icon={CircleDot} label="Castors" on={s.castors} set={(v) => set({ castors: v })} note={`${s.use === 'away' ? 'On by default for a pop-up. ' : ''}${euroExact(PRICE.castors)} per unit. Carts always have castors.`} />}
         {s.use === 'pickup' ? (
           <>
+            <Toggle icon={PanelTop} label="Canopy overhang" on={!!s.canopyOver} set={(v) => set({ canopyOver: v })} note="The canopy runs 19 cm past each end. Off, it stops flush with the sides." />
             <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`LED downlight in the canopy · ${euroExact(PRICE.lockerLights)} per column. Runs off the bank's own supply.`} />
           </>
         ) : (
