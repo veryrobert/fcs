@@ -386,6 +386,45 @@ function fasciaTex(len, hl) {
     });
   });
 }
+// End panels, as on pantry.test: the logo up the left end, how it works and a sponsor space on the right
+function wrapText(c, text, x, y, mw, lh) { let line = ''; text.split(' ').forEach((wd) => { const tt = line + wd + ' '; if (c.measureText(tt).width > mw && line) { c.fillText(line, x, y); line = wd + ' '; y += lh; } else line = tt; }); c.fillText(line, x, y); }
+function endLeftTex(hl) {
+  return cached(`endL${hl}`, () => canvasTex(320, 1100, (c, w, h) => {
+    c.fillStyle = hl; c.fillRect(0, 0, w, h);
+    c.save(); c.translate(w / 2, h / 2); c.rotate(-Math.PI / 2);
+    const lw = h * 0.55, lh = lw * 58 / 212; c.translate(-lw / 2, -lh / 2); c.scale(lw / 212, lw / 212); c.fillStyle = '#fff'; c.fill(new Path2D(LOGO_D)); c.restore();
+  }));
+}
+function endRightTex(hl) {
+  return cached(`endR${hl}`, () => canvasTex(400, 1400, (c, w) => {
+    c.fillStyle = '#f4f5f7'; c.fillRect(0, 0, w, 1400);
+    c.fillStyle = hl; c.font = '700 46px Helvetica, Arial'; c.fillText('How it works', 30, 80);
+    [['1', 'Register', 'Sign up on the app with your student email.'], ['2', 'Get a code', 'Book a bag. A code arrives when it is ready.'], ['3', 'Collect', 'Enter the code. Your locker opens.']].forEach(([n, ti, d], i) => {
+      const y = 150 + i * 230;
+      c.fillStyle = hl; c.beginPath(); c.arc(62, y + 10, 32, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.font = '700 36px Helvetica, Arial'; c.textAlign = 'center'; c.fillText(n, 62, y + 23); c.textAlign = 'left';
+      c.fillStyle = '#030303'; c.font = '700 34px Helvetica, Arial'; c.fillText(ti, 112, y + 22);
+      c.fillStyle = '#444'; c.font = '400 24px Helvetica, Arial'; wrapText(c, d, 112, y + 64, w - 140, 30);
+    });
+    c.fillStyle = CHILL_PINK; c.fillRect(0, 900, w, 500);
+    c.fillStyle = hl; c.font = '700 30px Helvetica, Arial'; c.fillText('Unit donated by', 30, 970);
+    c.strokeStyle = hl; c.setLineDash([10, 8]); c.lineWidth = 3; c.strokeRect(30, 1000, w - 60, 180); c.setLineDash([]);
+    c.font = '400 22px Helvetica, Arial'; c.textAlign = 'center'; c.fillText('Sponsor logo', w / 2, 1098); c.textAlign = 'left';
+    c.fillStyle = '#030303'; wrapText(c, 'Chilled lockers funded through the partner pledge.', 30, 1240, w - 60, 30);
+  }));
+}
+function LockerEnds({ s, len }) {
+  const hl = HIGHLIGHTS.find((h) => h.id === s.highlight).hex;
+  const { Dd, z0 } = lockerZ();
+  const H = LOCKER.H * K, zc = z0 + Dd / 2, pw = Dd - 0.02, ph = H - 0.04;
+  return (
+    <group>
+      <mesh position={[-0.001, H / 2, zc]} rotation-y={-Math.PI / 2}><planeGeometry args={[pw, ph]} /><meshStandardMaterial map={endLeftTex(hl)} roughness={0.6} /></mesh>
+      <mesh position={[len + 0.001, H / 2, zc]} rotation-y={Math.PI / 2}><planeGeometry args={[pw, ph]} /><meshStandardMaterial map={endRightTex(hl)} roughness={0.6} /></mesh>
+    </group>
+  );
+}
+
 // A FoodCloud box or a crate of fruit, base at y = 0
 function Parcel({ x, y, z, w, h, d }) {
   return (
@@ -1267,6 +1306,7 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
         </Animated>
       ))}
       {pickup && len > 0 && <LockerCanopy s={s} len={len} />}
+      {pickup && len > 0 && <LockerEnds s={s} len={len} />}
       {showPlus && !addAt && !selectedId && ['left', 'right'].map((side) => (
         <Html key={side} position={[side === 'left' ? -0.32 : len + 0.32, 0.95, cz]} center zIndexRange={[3, 1]}>
           <button className="plus3d" aria-label={`Add a module on the ${side}`} onClick={(e) => { e.stopPropagation(); onAdd && onAdd(side); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
