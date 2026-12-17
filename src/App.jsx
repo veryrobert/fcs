@@ -172,7 +172,7 @@ function Welcome({ start, resume, resumeName }) {
       <Mark className="welcome-mark" size={720} />
       <div className="welcome-top">
         <Logo light />
-        <a className="welcome-link" href={ASSESSMENT_URL} target="_blank" rel="noopener noreferrer">Readiness assessment <ArrowUpRight size={16} /></a>
+        <a className="welcome-link" href={ASSESSMENT_URL} target="_blank" rel="noopener noreferrer">Readiness check <ArrowUpRight size={16} /></a>
       </div>
       <motion.div className="welcome-in" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
         <p className="eyebrow">Pantry kit builder</p>

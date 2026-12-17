@@ -484,7 +484,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 /* questions centred on the screen */
 .fq{max-width:504px;padding:24px 22px 96px}
 .choices{max-width:none}
-@media(max-width:600px){.fq{justify-content:flex-start;padding-top:28px;padding-bottom:40px}}
+@media(max-width:600px){.form-top{padding-top:max(28px,env(safe-area-inset-top))}.fq{justify-content:center;padding-top:32px;padding-bottom:120px}}
 .soon-page{align-items:flex-start}
 .soon-illo{display:grid;place-items:center;width:132px;height:112px;border-radius:16px;background:#f1f5fb;margin-bottom:22px}
 .soon-illo .svgi{width:96px;height:80px}
