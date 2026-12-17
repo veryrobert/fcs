@@ -130,8 +130,8 @@ export function summarise(s) {
   if (nHandles) lines.push({ group: 'Options', name: 'Push handle', qty: nHandles, unit: CART_ADDONS.handle, total: CART_ADDONS.handle * nHandles });
   const nMods = mods.filter((m) => m.type !== 'gap' && m.type !== 'cart').length * runs;
   if (castors && nMods) lines.push({ group: 'Options', name: 'Castor set, 4 wheels, 2 braked', qty: nMods, unit: PRICE.castors, total: PRICE.castors * nMods });
-  const lightBays = mods.filter((m) => m.type === 'high').length * runs;
-  if (s.lights && lightBays) lines.push({ group: 'Options', name: 'LED bar under top rail', qty: lightBays, unit: PRICE.lights, total: PRICE.lights * lightBays });
+  const lightBays = mods.filter((m) => ['high', 'low', 'counter', 'cart'].includes(m.type)).length * runs;
+  if (s.lights && lightBays) lines.push({ group: 'Options', name: 'LED strip under the top', qty: lightBays, unit: PRICE.lights, total: PRICE.lights * lightBays });
   const signed = bays.length + mods.filter((m) => m.type === 'cart').length;
   if (s.signs && signed) lines.push({ group: 'Options', name: 'Sign board in highlight colour', qty: signed * runs, unit: PRICE.sign, total: PRICE.sign * signed * runs });
   const hasFridge = mods.some((x) => x.type === 'fridge');

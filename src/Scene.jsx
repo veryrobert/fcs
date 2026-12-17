@@ -263,6 +263,17 @@ function AngledTray({ a, iw, yf, hl, preset }) {
   );
 }
 
+// Lights on: a warm LED strip with a soft glow on what's below it
+function LedStrip({ x, y, z, w, glow = 1 }) {
+  const { lines } = useContext(Look);
+  return (
+    <group>
+      <B x={x} y={y} z={z} w={w} h={0.01} d={0.025} color="#fffbe8" emissive="#fff3c4" edges={false} />
+      {!lines && <pointLight position={[x + w / 2, y - 0.04, z + 0.05]} color="#ffd9a0" intensity={glow} distance={0.9} decay={2} />}
+    </group>
+  );
+}
+
 function Bay({ type, kit, W, frame, hl, lights, signs, preset, fk }) {
   const H = MODULES[type].h * K;
   const a = 0.04, iw = W - 0.08;
@@ -281,17 +292,19 @@ function Bay({ type, kit, W, frame, hl, lights, signs, preset, fk }) {
     parts.push(<AngledTray key="t" a={a} iw={iw} yf={1.15} hl={hl} preset={preset} />);
     parts.push(<Panel key="p" x={a} y={0.88} z={0.02} w={iw} h={0.66} color={hl} kind="paint" />);
     if (signs) parts.push(<B key="sg" x={a + 0.02} y={1.58} z={D - 0.02} w={iw - 0.04} h={0.14} d={0.008} color={hl} kind="paint" />);
-    if (lights) parts.push(<B key="l" x={a + 0.05} y={H - 0.16} z={D - 0.12} w={iw - 0.1} h={0.012} d={0.03} color="#fffbe8" emissive="#fff3c4" edges={false} />);
+    if (lights) parts.push(<LedStrip key="l" x={a + 0.05} y={H - 0.16} z={D - 0.12} w={iw - 0.1} />);
   } else if (type === 'low') {
     parts.push(<Rails key="r2" kit={kit} a={a} iw={iw} y={0.582} color={frame} fk={fk} />);
     parts.push(<B key="s1" x={a} y={0.582} z={0.04} w={iw} h={0.018} d={D - 0.08} color={shelfCol} kind="wood" />);
     parts.push(<AngledTray key="t" a={a} iw={iw} yf={0.86} hl={hl} preset={preset} />);
     parts.push(<Panel key="p" x={a} y={0.62} z={0.02} w={iw} h={0.5} color={hl} kind="paint" />);
+    if (lights) parts.push(<LedStrip key="l" x={a + 0.05} y={H - 0.06} z={D - 0.12} w={iw - 0.1} />);
     if (signs) parts.push(<B key="sg" x={a + 0.02} y={H + 0.005} z={D - 0.03} w={iw - 0.04} h={0.14} d={0.008} color={hl} kind="paint" />); // header sign stands on the top rail, clear of the shelf
   } else if (type === 'counter') {
     parts.push(<Rails key="r1" kit={kit} a={a} iw={iw} y={0.5} color={frame} fk={fk} />);
     parts.push(...threeCrates(a, iw, 0.5, z0, { h: 0.22 }).map((c, i) => <group key={`c${i}`}>{c}</group>));
     parts.push(<B key="top" x={-0.01} y={H - 0.02} z={-0.01} w={W + 0.02} h={0.025} d={D + 0.02} color={shelfCol} kind="wood" />);
+    if (lights) parts.push(<LedStrip key="l" x={a + 0.05} y={H - 0.05} z={D - 0.12} w={iw - 0.1} />);
     if (signs) parts.push(<B key="sg" x={a + 0.1} y={H - 0.16} z={D + 0.01} w={iw - 0.2} h={0.12} d={0.008} color={hl} kind="paint" />);
   }
   return <group>{parts}</group>;
@@ -688,6 +701,7 @@ function Cart({ s, m, z = (D - CART.D * K) / 2 }) {
       {/* Signs on: a plain sign board in the highlight colour across the front, under the worktop */}
       {s.signs && <B x={0.004} y={yT - 0.1} z={zF + 0.001} w={W - 0.008} h={0.1} d={0.01} color={hl} kind="paint" />}
       {spec.sections.map(section)}
+      {s.lights && [0, 1, 2].map((i) => <LedStrip key={`l${i}`} x={sx(i) + 0.03} y={yt - 0.012} z={zf - 0.08} w={sw - 0.06} glow={1.1} />)}
       {spec.shelves && [-1, 1].map((side) => {
         const sx0 = side < 0 ? -0.3 : W, sy = topY - 0.04;
         return (

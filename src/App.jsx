@@ -591,7 +591,7 @@ function FittingsPanel({ s, set }) {
     <div className="opts">
       <section>
         <Toggle icon={CircleDot} label="Castors" on={s.castors} set={(v) => set({ castors: v })} note={`${s.use === 'away' ? 'On by default for a pop-up. ' : ''}${euroExact(PRICE.castors)} per unit. Carts always have castors.`} />
-        <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`Under the top of each high bay · ${euroExact(PRICE.lights)} each. Needs a socket.`} />
+        <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`LED strip under the top of each bay and cart · ${euroExact(PRICE.lights)} each. Carts run on a rechargeable battery; bays need a socket.`} />
         <Toggle icon={Signpost} label="Signs" on={s.signs} set={(v) => set({ signs: v })} note={`Plain sign board in the highlight colour · ${euroExact(PRICE.sign)} each`} />
       </section>
     </div>
