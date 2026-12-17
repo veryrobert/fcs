@@ -140,7 +140,7 @@ export function buildQuote(s, snapshot) {
   let col = 0;
   for (const t of types) {
     const n = s.modules.filter((m) => m.type === t).length * runs;
-    const parts = partsFor(t, s.kit, s.modules.find((m) => m.type === t), s.fridge);
+    const parts = partsFor(t, s.kit, s.modules.find((m) => m.type === t), s.fridge, s.signs);
     const blockH = 8 + parts.length * 5;
     if (y + blockH > H - 16) { col += 1; y = 40; }
     const cx = 14 + col * 92;

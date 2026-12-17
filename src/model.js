@@ -132,7 +132,8 @@ export function summarise(s) {
   if (castors && nMods) lines.push({ group: 'Options', name: 'Castor set, 4 wheels, 2 braked', qty: nMods, unit: PRICE.castors, total: PRICE.castors * nMods });
   const lightBays = mods.filter((m) => m.type === 'high').length * runs;
   if (s.lights && lightBays) lines.push({ group: 'Options', name: 'LED bar under top rail', qty: lightBays, unit: PRICE.lights, total: PRICE.lights * lightBays });
-  if (s.signs && bays.length) lines.push({ group: 'Options', name: 'Header sign in highlight colour', qty: bays.length * runs, unit: PRICE.sign, total: PRICE.sign * bays.length * runs });
+  const signed = bays.length + mods.filter((m) => m.type === 'cart').length;
+  if (s.signs && signed) lines.push({ group: 'Options', name: 'Sign board in highlight colour', qty: signed * runs, unit: PRICE.sign, total: PRICE.sign * signed * runs });
   const hasFridge = mods.some((x) => x.type === 'fridge');
   for (const a of ACCESSORIES) {
     if (a.needs === 'fridge' && !hasFridge) continue;
@@ -150,7 +151,7 @@ export function summarise(s) {
 }
 
 // Detailed parts for the quote, per module type and kit
-export function partsFor(type, kit, m, fridge) {
+export function partsFor(type, kit, m, fridge, sign) {
   const frame = {
     hoop: ['Bent tube side frame, Ø25 aluminium', 2],
     grid: ['Upright, 40 × 40 extrusion', 4],
@@ -176,6 +177,7 @@ export function partsFor(type, kit, m, fridge) {
       if (n('chilled')) out.push(['Pull-out shelf for cool box', n('chilled')]);
       if (c.shelves) out.push(['Fold-out side shelf with bracket', 2]);
       if (c.handle) out.push(['Push handle, Ø25 aluminium', 1]);
+      if (sign) out.push(['Sign board, front, in highlight colour', 1]);
       return out;
     }
     case 'drawer': return [['Drawer shell, folded steel 660 × 460 × 260', 4], ['Drawer with rolled pull', 4], ['Top tray', 1], ['Plinth', 1]];

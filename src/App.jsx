@@ -592,7 +592,7 @@ function FittingsPanel({ s, set }) {
       <section>
         <Toggle icon={CircleDot} label="Castors" on={s.castors} set={(v) => set({ castors: v })} note={`${s.use === 'away' ? 'On by default for a pop-up. ' : ''}${euroExact(PRICE.castors)} per unit. Carts always have castors.`} />
         <Toggle icon={Lightbulb} label="Lights" on={s.lights} set={(v) => set({ lights: v })} note={`Under the top of each high bay · ${euroExact(PRICE.lights)} each. Needs a socket.`} />
-        <Toggle icon={Signpost} label="Signs" on={s.signs} set={(v) => set({ signs: v })} note={`Header sign in the highlight colour · ${euroExact(PRICE.sign)} each`} />
+        <Toggle icon={Signpost} label="Signs" on={s.signs} set={(v) => set({ signs: v })} note={`Plain sign board in the highlight colour · ${euroExact(PRICE.sign)} each`} />
       </section>
     </div>
   );
@@ -1267,7 +1267,7 @@ export default function App() {
                 <button className="ic x" onClick={() => setViewer(null)} aria-label="Close"><X size={18} /></button>
                 <h2>{MODULES[viewer.type].name}</h2>
                 <p className="muted">{`${(modW(viewer.type) / 1000).toFixed(2)} m wide`}{viewer.type === 'cart' ? `, ${(CART.top / 1000).toFixed(2)} m to the worktop` : MODULES[viewer.type].h ? `, ${(MODULES[viewer.type].h / 1000).toFixed(1)} m high` : ''}</p>
-                <ul className="plist">{partsFor(viewer.type, s.kit, viewer, s.fridge).map(([n, q]) => <li key={n}><span>{n}</span><span>{q}</span></li>)}</ul>
+                <ul className="plist">{partsFor(viewer.type, s.kit, viewer, s.fridge, s.signs).map(([n, q]) => <li key={n}><span>{n}</span><span>{q}</span></li>)}</ul>
               </div>
             </motion.div>
           </motion.div>

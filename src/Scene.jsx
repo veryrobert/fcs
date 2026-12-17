@@ -685,6 +685,8 @@ function Cart({ s, m, z = (D - CART.D * K) / 2 }) {
       <B x={W - 0.006} y={topY} z={z + 0.006} w={0.012} h={0.016} d={Dd - 0.006} color={PLY} kind="wood" />
       {/* highlight strip along the front top rail */}
       <B x={p + 0.02} y={yT - p + 0.006} z={zF} w={W - 2 * p - 0.04} h={p - 0.012} d={0.003} color={hl} kind="paint" edges={false} />
+      {/* Signs on: a plain sign board in the highlight colour across the front, under the worktop */}
+      {s.signs && <B x={0.004} y={yT - 0.1} z={zF + 0.001} w={W - 0.008} h={0.1} d={0.01} color={hl} kind="paint" />}
       {spec.sections.map(section)}
       {spec.shelves && [-1, 1].map((side) => {
         const sx0 = side < 0 ? -0.3 : W, sy = topY - 0.04;
