@@ -205,7 +205,7 @@ export function partsFor(type, kit, m, fridge, sign) {
       if (n('chilled')) out.push(['Pull-out shelf for cool box', n('chilled')]);
       if (c.shelves) out.push(['Fold-out side shelf with bracket', 2]);
       if (c.handle) out.push(['Push handle, Ø25 aluminium', 1]);
-      if (sign) out.push(['Header sign board on two posts, in highlight colour', 1]);
+      if (sign) out.push(['Sign board along the back edge, in highlight colour', 1]);
       return out;
     }
     case 'locker': {

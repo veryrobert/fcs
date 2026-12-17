@@ -871,20 +871,8 @@ function Cart({ s, m, z = (D - CART.D * K) / 2 }) {
       <B x={W - 0.006} y={topY} z={z + 0.006} w={0.012} h={0.016} d={Dd - 0.006} color={PLY} kind="wood" />
       {/* highlight strip along the front top rail */}
       <B x={p + 0.02} y={yT - p + 0.006} z={zF} w={W - 2 * p - 0.04} h={p - 0.012} d={0.003} color={hl} kind="paint" edges={false} />
-      {/* Signs on: a plain header board in the highlight colour, raised on two posts at the cart's ends.
-          Up at 1.6–1.85 m it is seen over people's heads from across a room, from both sides of a
-          walk-around cart, and leaves the worktop and the crates in front clear. */}
-      {s.signs && (
-        <group>
-          {[0.0125, W - 0.0125].map((px) => (
-            <mesh key={px} position={[px, (topY + 1.85) / 2, z + Dd / 2]} castShadow>
-              <cylinderGeometry args={[0.0125, 0.0125, 1.85 - topY, 16]} />
-              <meshStandardMaterial color={frame} {...MAT[fk]} />
-            </mesh>
-          ))}
-          <B x={0.0125} y={1.6} z={z + Dd / 2 - 0.006} w={W - 0.025} h={0.25} d={0.012} color={hl} kind="paint" />
-        </group>
-      )}
+      {/* Signs on: a plain board in the highlight colour standing up along the back edge, above the rear lip */}
+      {s.signs && <B x={-0.006} y={topY + 0.016} z={z - 0.006} w={W + 0.012} h={0.24} d={0.012} color={hl} kind="paint" />}
       {spec.sections.map(section)}
       {s.lights && [0, 1, 2].map((i) => <LedStrip key={`l${i}`} x={sx(i) + 0.03} y={yt - 0.012} z={zf - 0.08} w={sw - 0.06} glow={1.1} />)}
       {spec.shelves && [-1, 1].map((side) => {
