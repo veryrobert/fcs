@@ -108,7 +108,7 @@ function parseRoute(hash, s) {
 }
 
 // A build travels in a link: the settings, deflated and base64url-encoded
-const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry', 'bank', 'lockerDoors', 'lockersOpen'];
+const SHARE_KEYS = ['role', 'use', 'popup', 'fridge', 'kit', 'frame', 'highlight', 'castors', 'lights', 'signs', 'accessories', 'modules', 'name', 'room', 'run', 'shapes', 'enquiry', 'bank', 'lockerDoors', 'coat', 'lockersOpen'];
 async function encodeBuild(s) {
   const cfg = {};
   SHARE_KEYS.forEach((k) => { if (s[k] !== undefined && s[k] !== null) cfg[k] = s[k]; });
@@ -602,16 +602,21 @@ function StylePanel({ s, set }) {
       {s.use === 'pickup' && (
         <section>
           <h3>Doors</h3>
-          <div className="seg">{[['light', 'Light grey'], ['match', 'Same as the shell']].map(([id, l]) => <button key={id} className={(s.lockerDoors === 'match' ? 'match' : 'light') === id ? 'on' : ''} onClick={() => set({ lockerDoors: id })}>{l}</button>)}</div>
-          <p className="small muted">Chilled doors are pink when the doors are light.</p>
+          <div className="seg">{[['light', 'Light grey'], ['match', 'Full powder coat']].map(([id, l]) => <button key={id} className={(s.lockerDoors === 'match' ? 'match' : 'light') === id ? 'on' : ''} onClick={() => set({ lockerDoors: id, coat: id === 'match' })}>{l}</button>)}</div>
+          <p className="small muted">{s.lockerDoors === 'match' ? 'Shell, doors, kiosk and canopy all in the colour below.' : 'Chilled doors are pink when the doors are light.'}</p>
         </section>
       )}
       {s.use !== 'pickup' && <section>
+        <h3>Finish</h3>
+        <div className="seg">{[[false, kit.title], [true, 'Full powder coat']].map(([id, l]) => <button key={l} className={!!s.coat === id ? 'on' : ''} onClick={() => set({ coat: id })}>{l}</button>)}</div>
+        {s.coat && <p className="small muted">Frame, panels and shelves all in the colour below.</p>}
+      </section>}
+      {s.use !== 'pickup' && !s.coat && <section>
         <h3>Frame</h3>
         <div className="seg">{kit.frames.map((f) => <button key={f} className={s.frame === f ? 'on' : ''} onClick={() => set({ frame: f })}>{f}</button>)}</div>
       </section>}
       <section>
-        <h3>{s.use === 'pickup' ? 'Colour' : 'Highlight colour'}</h3>
+        <h3>{s.use === 'pickup' || s.coat ? 'Colour' : 'Highlight colour'}</h3>
         <div className="swatches">
           {HIGHLIGHTS.map((h) => <button key={h.id} className={`swatch ${s.highlight === h.id ? 'on' : ''}`} style={{ '--c': h.hex }} onClick={() => set({ highlight: h.id })}><span className="dot" />{h.name}</button>)}
         </div>

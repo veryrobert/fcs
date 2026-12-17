@@ -1182,6 +1182,30 @@ function ToneMap({ lines }) {
   return null;
 }
 
+// Full powder coat: every part of the kit in the highlight colour, as one finish.
+// Screens, codes, lights and what sits in the kit (boxes, food) keep their own colours.
+const KEEP = ['#c49a64', '#e6d7b4', '#2e8b57', '#e0533d', '#f2b134', '#7cb342'].map((h) => new THREE.Color(h).getHex());
+function Coat({ hex }) {
+  const { scene } = useThree();
+  useFrame(() => {
+    if (!hex) return;
+    scene.traverse((o) => {
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of ms) {
+        if (!m.isMeshStandardMaterial || m.userData.coat === hex) continue;
+        if (m.userData.coat === undefined) {
+          if (m.emissive && m.emissive.getHex() !== 0) { m.userData.coat = hex; m.userData.kept = true; continue; }
+          if (m.map && m.map.isCanvasTexture && !m.bumpMap) { m.userData.coat = hex; m.userData.kept = true; continue; }
+          if (KEEP.includes(m.color.getHex())) { m.userData.coat = hex; m.userData.kept = true; continue; }
+        } else if (m.userData.kept) continue;
+        m.userData.coat = hex;
+        m.color.set(hex); m.map = null; m.bumpMap = null; m.roughness = 0.42; m.metalness = 0.05; m.needsUpdate = true;
+      }
+    });
+  });
+  return null;
+}
+
 function Capture({ apiRef, box }) {
   const { gl, scene, size } = useThree();
   useEffect(() => {
@@ -1248,7 +1272,9 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
   const full = s.modules.reduce((t, m) => t + MODULES[m.type].cells, 0) >= 12;
   const showPlus = !hidePlus && canAdd && (view === '3d' || view === 'front');
   const cz = D / 2;
-  const kitKey = `${s.kit}-${s.frame}-${lines ? 'l' : 'r'}`;
+  // a full powder coat repaints the materials, so turning it off builds them afresh
+  const coat = s.coat ?? (pickup && s.lockerDoors === 'match');
+  const kitKey = `${s.kit}-${s.frame}-${lines ? 'l' : 'r'}-${coat ? 'c' : 'n'}`;
   const hq = typeof window !== 'undefined' && window.innerWidth >= 900;
   return (
     <Look.Provider value={{ lines }}>
@@ -1266,7 +1292,7 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
           <ModuleBody m={m} s={s} selected={selectedId === m.id} fill={fill} open={open ?? null} right={pickup && hubAt >= 0 && i > hubAt} />
         </Animated>
       ))}
-      {pickup && len > 0 && <LockerCanopy s={s} len={len} />}
+      {pickup && len > 0 && <LockerCanopy key={kitKey} s={s} len={len} />}
       {showPlus && !addAt && !selectedId && ['left', 'right'].map((side) => (
         <Html key={side} position={[side === 'left' ? -0.32 : len + 0.32, 0.95, cz]} center zIndexRange={[3, 1]}>
           <button className="plus3d" aria-label={`Add a module on the ${side}`} onClick={(e) => { e.stopPropagation(); onAdd && onAdd(side); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
@@ -1292,7 +1318,7 @@ export default function Scene({ s, selectedId, onSelect, view, glRef, addAt, onA
         </Animated>
       ))}
       <OrbitControls makeDefault enableDamping minDistance={1.2} maxDistance={28} maxPolarAngle={Math.PI / 2 - 0.02} />
-      <Capture apiRef={captureRef} box={[Math.min(0, -0.05), 0, 0, fullLen, topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), pickup ? D + 0.35 : D]} />
+      <Coat hex={coat && !lines ? HIGHLIGHTS.find((h) => h.id === s.highlight).hex : null} /><Capture apiRef={captureRef} box={[Math.min(0, -0.05), 0, 0, fullLen, topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0), pickup ? D + 0.35 : D]} />
       {!lines && hq && <Post hq={hq} />}
       <Rig inset={inset} insetB={insetB} insetT={insetT} cx={fullLen / 2} cz={cz} len={Math.max(fullLen, 0.66)} view={view} depth={D} H={topH(s.modules) + ((s.castors || s.placement === 'mobile') ? 0.125 : 0)} />
     </Canvas>

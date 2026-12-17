@@ -47,7 +47,7 @@ export function buildQuote(s, snapshot) {
       : s.use === 'away'
       ? ['Use', `Pop-up ${s.popup === 'cart' ? 'cart' : ''}, on castors`.replace('  ', ' ')]
       : ['Room', `${s.room.w / 1000} × ${s.room.h / 1000} m, ${{ wall: 'against a wall', floating: 'standing free', mobile: 'on castors' }[s.placement]}`],
-    ['Kit', s.use === 'pickup' ? `Powder-coated steel, ${s.frame.toLowerCase()} body` : `${kit.title}, ${s.frame.toLowerCase()} frame`],
+    ['Kit', s.use === 'pickup' ? `Powder-coated steel${s.lockerDoors === 'match' ? ', full powder coat' : ', light grey doors'}` : s.coat ? `${kit.title}, full powder coat` : `${kit.title}, ${s.frame.toLowerCase()} frame`],
     ['Highlight', hl.name],
     s.use === 'pickup'
       ? (() => { const dc = doorCount(s.modules, s.fridge); return ['Lockers', `${dc.total}: ${dc.S} small, ${dc.M} medium, ${dc.L} large`]; })()
