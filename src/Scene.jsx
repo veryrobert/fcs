@@ -287,7 +287,7 @@ function Bay({ type, kit, W, frame, hl, lights, signs, preset, fk }) {
     parts.push(<B key="s1" x={a} y={0.582} z={0.04} w={iw} h={0.018} d={D - 0.08} color={shelfCol} kind="wood" />);
     parts.push(<AngledTray key="t" a={a} iw={iw} yf={0.86} hl={hl} preset={preset} />);
     parts.push(<Panel key="p" x={a} y={0.62} z={0.02} w={iw} h={0.5} color={hl} kind="paint" />);
-    if (signs) parts.push(<B key="sg" x={a + 0.02} y={1.02} z={D + 0.005} w={iw - 0.04} h={0.12} d={0.008} color={hl} kind="paint" />);
+    if (signs) parts.push(<B key="sg" x={a + 0.02} y={H + 0.005} z={D - 0.03} w={iw - 0.04} h={0.14} d={0.008} color={hl} kind="paint" />); // header sign stands on the top rail, clear of the shelf
   } else if (type === 'counter') {
     parts.push(<Rails key="r1" kit={kit} a={a} iw={iw} y={0.5} color={frame} fk={fk} />);
     parts.push(...threeCrates(a, iw, 0.5, z0, { h: 0.22 }).map((c, i) => <group key={`c${i}`}>{c}</group>));
